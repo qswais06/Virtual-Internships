@@ -1,12 +1,34 @@
-# Virtual internship
+# Launch night
+
+A three day backend internship for students, and the company side that runs it.
+
+- **Day 1**: with an AI mentor, students take apart three real bugs and design a rate limiter.
+- **Day 2**: each student interviews a client who is not technical, designs a fix alone, then agrees on one solution with the team.
+- **Day 3**: two coding tasks, a live outage, a message to the client, and a personal report.
+- **Company side** (`/admin`): teams, invite links, opening days, everything each student did, how ideas moved in a team, stepping in as mentor, and inviting someone to real work.
+
+## Run it
+
+You need Node and any Postgres database.
 
 ```bash
 npm install
-cp .env.example .env.local
+cp .env.example .env.local   # set DATABASE_URL, ADMIN_PASSWORD and ANTHROPIC_API_KEY
 npm run dev
 ```
 
-Open http://127.0.0.1:3100.
+Open http://127.0.0.1:3100/admin, add a team and its students, and send each student their link.
+Tables are created on first use. Without an AI key everything still runs, with simple built in replies.
+
+`npm run voice` records the mentor's story again after you change a line in `lib/sprint/narration.ts`. It needs `OPENAI_API_KEY` and a Mac.
+
+`npm run demo` plays all three days as a demo team and checks the rules. It replaces the team called "Demo team".
+
+**Spoilers:** the answers are in `lib/sprint/story.ts` and `scripts/sprint/solutions.ts`. Keep this repository away from students.
+
+# The earlier version
+
+The first virtual internship and its console are still under `/dev`, in development only.
 
 ## Company console with a real database
 

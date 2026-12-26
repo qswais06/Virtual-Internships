@@ -12,7 +12,6 @@
 //   vi-reviewer@demo.balesh.test  reviewer
 //   vi-intern@demo.balesh.test    an invited intern, to try the join link
 //   password: whatever you set in VI_DEMO_PASSWORD (8+ characters, mixed case, a number, a symbol)
-// @ts-expect-error: pg has no type declarations installed in this repo (dev script only).
 import pg from "pg";
 import { seedState } from "../../components/workplace/console/seed";
 import { PROGRAM_NAME } from "../../components/workplace/console/program";

@@ -5,7 +5,6 @@ import "./globals.css";
 const geistSans = Geist({ variable: "--font-sans", subsets: ["latin"] });
 const fraunces = Fraunces({ variable: "--font-fraunces", subsets: ["latin"] });
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"], preload: false });
-
 export const metadata: Metadata = {
   title: { default: "Virtual internship", template: "%s · Virtual internship" },
   description: "A virtual internship with a company console for managing tasks and interns.",
