@@ -2,6 +2,7 @@
 
 ```bash
 npm install
+cp .env.example .env.local
 npm run dev
 ```
 
@@ -9,12 +10,12 @@ Open http://127.0.0.1:3100.
 
 ## Company console with a real database
 
-The console has a sample preview that needs no database. For accounts, invites and syncing,
+The steps above give the sample preview, with no database. For accounts, invites and syncing,
 start Docker, then:
 
 ```bash
 supabase start
-cp .env.example .env.local   # paste the anon key printed above
+# paste the anon key printed above into .env.local
 LOCAL_SERVICE_ROLE_KEY=<service_role key> VI_DEMO_PASSWORD=<choose one> npm run seed
 ```
 
