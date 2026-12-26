@@ -1,0 +1,312 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-sans);
+  --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  --font-heading: var(--font-fraunces);
+  --font-inter: var(--font-inter);
+  --color-brand-bg-token: var(--brand-bg);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-brand: var(--brand);
+  --color-brand-dark: var(--brand-dark);
+  --color-brand-accent: var(--brand-accent);
+  --color-brand-bg: var(--brand-bg);
+  --color-brand-success: var(--brand-success);
+  --color-brand-warn: var(--brand-warn);
+  --color-brand-warn-ink: var(--brand-warn-ink);
+  --color-brand-success-ink: var(--brand-success-ink);
+  --color-brand-danger-ink: var(--brand-danger-ink);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-surface: var(--surface);
+  --color-landing-glow: var(--landing-glow);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+  --animate-marquee: marquee var(--duration) infinite linear;
+  --animate-marquee-vertical: marquee-vertical var(--duration) linear infinite;
+  --animate-shimmer-slide: shimmer-slide var(--speed) ease-in-out infinite alternate;
+  --animate-spin-around: spin-around calc(var(--speed) * 2) infinite linear;
+  @keyframes marquee {
+  from {
+    transform: translateX(0);
+    }
+  to {
+    transform: translateX(calc(-100% - var(--gap)));
+    }
+  }
+  @keyframes marquee-vertical {
+  from {
+    transform: translateY(0);
+    }
+  to {
+    transform: translateY(calc(-100% - var(--gap)));
+    }
+  }
+  @keyframes shimmer-slide {
+  to {
+    transform: translate(calc(100cqw - 100%), 0);
+    }
+  }
+  @keyframes spin-around {
+  0% {
+    transform: translateZ(0) rotate(0);
+    }
+  15%, 35% {
+    transform: translateZ(0) rotate(90deg);
+    }
+  65%, 85% {
+    transform: translateZ(0) rotate(270deg);
+    }
+  100% {
+    transform: translateZ(0) rotate(360deg);
+    }
+  }
+}
+
+:root {
+  /* Balesh v2 "Trust" — light palette mapped to shadcn tokens. Brand teal #1a93ac. */
+  --background: #FFFFFF;
+  --foreground: #0C1B2A;
+  --card: #FFFFFF;
+  --card-foreground: #0C1B2A;
+  --surface: #FFFFFF;
+  --popover: #FFFFFF;
+  --popover-foreground: #0C1B2A;
+  --primary: #1a93ac;
+  --primary-foreground: #FFFFFF;
+  --secondary: #E2EEF1;
+  --secondary-foreground: #0C1B2A;
+  --muted: #F5F8FB;
+  --muted-foreground: #5B6B7B;
+  --accent: #E2EEF1;
+  --accent-foreground: #0C1B2A;
+  --destructive: #E5484D;
+  --border: #E4EBF2;
+  --input: #E4EBF2;
+  --ring: #1a93ac;
+  --chart-1: #1a93ac;
+  --chart-2: #00B2FF;
+  --chart-3: #16A34A;
+  --chart-4: #E5A83A;
+  --chart-5: #004E5F;
+  --radius: 0.875rem;
+  /* Brand-specific tokens (used directly in the landing visuals) */
+  --brand: #1a93ac;
+  --brand-dark: #004E5F;
+  --brand-accent: #00B2FF;
+  --brand-accent-glow: rgba(0, 178, 255, 0.28); /* accent at glow alpha (halo shadows) */
+  --brand-bg: #F5F8FB;
+  --brand-success: #16A34A;
+  --brand-warn: #E5A83A;
+  /* Ink variants: use for warn/success TEXT on white/tinted backgrounds.
+     The base fills (#E5A83A / #16A34A) are ~1.9–2.5:1 as text on tints — too low.
+     Rule: base for fills/dots/segments, *-ink for any text. */
+  --brand-warn-ink: #8A5B00;
+  --brand-success-ink: #157F3C;
+  /* danger as TEXT: base #E5484D is ~3.4:1 on white/tinted — too low for small labels.
+     This darker red reads for small danger text (e.g. the "Off-topic" pill). */
+  --brand-danger-ink: #B4232A;
+  /* Landing accent: the cyan star color used inside the teal feature panels
+     (components/landing/cinematic/Stars.tsx). */
+  --landing-glow: #7FE7FF;
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: oklch(0.205 0 0);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.97 0 0);
+  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-ring: oklch(0.708 0 0);
+}
+
+.dark {
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.205 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.922 0 0);
+  --primary-foreground: oklch(0.205 0 0);
+  --secondary: oklch(0.269 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.269 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --accent: oklch(0.269 0 0);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --brand-warn-ink: #E9B84D;    /* lighter gold — readable warn text on dark surfaces */
+  --brand-success-ink: #4ADE80; /* lighter green — readable success text on dark surfaces */
+  --brand-danger-ink: #F87171;  /* lighter red — readable danger text on dark surfaces */
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.556 0 0);
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --sidebar: oklch(0.205 0 0);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.488 0.243 264.376);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.269 0 0);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.556 0 0);
+}
+
+/* Landing — star twinkle (used by components/landing/cinematic/Stars.tsx) */
+@keyframes landing-twinkle {
+  0%, 100% { opacity: 0.12; }
+  50% { opacity: 0.65; }
+}
+@media (prefers-reduced-motion: reduce) {
+  [style*="landing-twinkle"] { animation: none !important; }
+}
+
+/* CV builder — Match chip attention glow when a tailoring target is active.
+   Pulses a few times to pull the eye toward the jump-to-match affordance, then
+   settles into a steady soft halo. Accent is the "glow" color per DESIGN.md. */
+@keyframes match-glow-pulse {
+  0%, 100% { box-shadow: 0 0 10px 1px var(--brand-accent-glow); }
+  50% { box-shadow: 0 0 0 5px var(--brand-accent-glow), 0 0 20px 3px var(--brand-accent-glow); }
+}
+.match-glow {
+  border-color: var(--brand-accent-glow);
+  box-shadow: 0 0 10px 1px var(--brand-accent-glow);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .match-glow { animation: match-glow-pulse 1.5s ease-in-out 3; }
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
+  }
+}
+
+/* ── Employer console — design tokens copied faithfully from nabeesh/Orbis ──
+   Light, sharp, hairline borders, Inter throughout, tabular numerals, no
+   gradients. Scoping the orbis palette to .emp recolors the employer pages'
+   existing utility classes (bg-surface, border-border, text-foreground…). */
+.emp {
+  --foreground: #0F1419;       /* ink */
+  --muted-foreground: #6B7280; /* ink-3 */
+  --border: #E5E7EB;           /* hair */
+  --input: #E5E7EB;
+  --card: #FFFFFF;
+  --surface: #FFFFFF;
+  --secondary: #EEF0F3;        /* hair-2 — neutral chips */
+  --secondary-foreground: #0F1419;
+  --muted: #F7F8FA;            /* bg-sunk */
+  --brand-bg: #F7F8FA;         /* insets / hover / canvas */
+  --brand: #1A93AC;
+  --brand-dark: #16809A;       /* accent-hover */
+  --brand-accent: #1A93AC;
+  --brand-accent-glow: rgba(26, 147, 172, 0.30);
+  --brand-success: #2C7F4B;
+  --brand-warn: #B27800;
+  --brand-warn-ink: #8A5B00;
+  --brand-success-ink: #2C7F4B;
+  --primary: #1A93AC;
+  --radius: 0.5rem;
+  font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  font-size: 14px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+/* soft teal tint for the active nav item (orbis --accent-soft) */
+.emp-accent-soft { background: #E6F4F7; }
+
+/* CV "Export PDF": a print-only clone (#cv-print-root) is rendered at <body> level
+   (a React portal, outside the app shell). On screen it's hidden; when exporting we
+   hide the whole app and show ONLY this clone, so the CV flows in normal document
+   flow from page 1. The previous approach (visibility + position:absolute) made
+   Chrome emit a blank first page for content that spans pages. */
+#cv-print-root { display: none; }
+
+@media print {
+  /* margin 0 removes the browser's default header/footer (page title + URL + date —
+     the "Balesh watermark" stamped on every page) and the band it reserves. */
+  @page { margin: 0; }
+  /* white page under the CV on every sheet. */
+  html, body.print-cv, #cv-print-root { background: #fff !important; }
+  /* hide the entire app, reveal only the body-level CV clone. */
+  body.print-cv > :not(#cv-print-root) { display: none !important; }
+  #cv-print-root { display: block; }
+  /* edit pencils, unlock overlays, and anything tagged cv-noprint never print. */
+  #cv-print-root .cv-noprint { display: none !important; }
+  /* print the design's colors EXACTLY as on screen — without this, browsers drop the
+     brand sidebar / band header / tinted chips and the CV exports washed-out white.
+     (-moz- for Firefox; the user must also enable "Background graphics" in the dialog.) */
+  #cv-print-root,
+  #cv-print-root * {
+    -webkit-print-color-adjust: exact !important;
+    -moz-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  /* Per-template page margins. Centered/Classic gets a uniform margin; the Sidebar rail and the
+     Band header go full-bleed to the page edge (their own inner padding spaces the content). */
+  #cv-print-root > div.cv-tpl-centered { padding: 10mm; }
+  #cv-print-root > div.cv-tpl-sidebar,
+  #cv-print-root > div.cv-tpl-band { padding: 0; }
+  /* Sidebar template: the <aside> only covers page 1. Paint a full-height tint rail on the flex
+     wrapper (which spans the WHOLE multi-page document) so the rail continues on every page, and
+     give it min one full page so a SHORT CV's rail still fills the page (no half-stripe). The
+     aside's own bg is dropped in print so the two never double up. brand = #1a93ac. */
+  #cv-print-root .cv-sidebar {
+    min-height: 100vh;
+    background-image: linear-gradient(to right, rgb(26 147 172 / 0.10) 0, rgb(26 147 172 / 0.10) 33.333%, transparent 33.333%);
+  }
+  #cv-print-root .cv-sidebar > aside { background: transparent !important; }
+  /* pagination: keep a section (and its bullet list) together; avoid orphaned/widowed lines;
+     keep the name/header with the content that follows; give sections breathing room. */
+  #cv-print-root section { break-inside: avoid; margin-bottom: 2mm; }
+  #cv-print-root ul, #cv-print-root li { break-inside: avoid; }
+  #cv-print-root p, #cv-print-root li { orphans: 2; widows: 2; }
+  #cv-print-root header { break-after: avoid; }
+}

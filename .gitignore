@@ -1,0 +1,69 @@
+# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+
+# dependencies
+/node_modules
+/.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+
+# testing
+/coverage
+
+# next.js
+/.next/
+/out/
+
+# production
+/build
+
+# misc
+.DS_Store
+*.pem
+
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# env files (can opt-in for committing if needed)
+.env*
+# also catch files that merely END in .env (e.g. egypt-live-ids.env) — the .env* glob
+# only matches names that START with .env, so these would otherwise slip through.
+*.env
+# ...but the placeholder template IS committed so new devs / the Stripe setup have a reference.
+!.env.example
+
+# vercel
+.vercel
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts
+
+# test artifacts
+/test-results/
+/playwright-report/
+/.playwright/
+/.playwright-mcp/
+supabase/.branches
+supabase/.temp
+
+# local data / PII — NEVER commit. Real candidate CVs and a Supabase Table Editor
+# export of student_profiles (contains real student personal data).
+/cv-templates/
+student_profiles*Supabase.html
+student_profiles*Supabase_files/
+/balesh-assets/
+/.env.local.backup-video
+
+# Retired Remotion marketing video source is archived outside this repo.
+video/
+
+# internal planning notes: kept on this machine, not published
+/docs/
+/DESIGN.md
