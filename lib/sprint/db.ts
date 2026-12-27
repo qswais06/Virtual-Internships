@@ -16,6 +16,8 @@ create table if not exists sprint.people (
   name text not null, token text not null unique, consent_at timestamptz, last_seen timestamptz,
   human boolean not null default false, notes text not null default '', admin_note text not null default '',
   report jsonb, offer jsonb, created_at timestamptz not null default now());
+alter table sprint.people add column if not exists pad jsonb not null default '[]';
+alter table sprint.people add column if not exists place jsonb;
 create table if not exists sprint.events (
   id bigserial primary key, person_id uuid not null references sprint.people(id) on delete cascade,
   kind text not null, step text not null default '', data jsonb not null default '{}', at timestamptz not null default now());
@@ -38,6 +40,8 @@ create table if not exists sprint.canon (id bigserial primary key, detail text n
 create table if not exists sprint.designs (
   person_id uuid primary key references sprint.people(id) on delete cascade, doc jsonb not null, why text not null default '',
   submitted_at timestamptz, updated_at timestamptz not null default now());
+alter table sprint.designs add column if not exists draft jsonb;
+alter table sprint.designs add column if not exists draft_of text;
 create table if not exists sprint.solutions (
   team_id uuid primary key references sprint.teams(id) on delete cascade, doc jsonb not null, version int not null default 1,
   approvals uuid[] not null default '{}', ideas jsonb not null default '[]', scribed_to bigint not null default 0,

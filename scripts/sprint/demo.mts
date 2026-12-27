@@ -1,6 +1,7 @@
 // Plays the whole sprint as a team of three through the real API. It checks the rules on the way
 // and leaves a clearly labelled demo team behind for the company side.
-// Run: npm run demo   (the app must be running, ADMIN_PASSWORD set)
+// Run: npm run demo   (the app must be running, ADMIN_PASSWORD set). Start the app with
+// AI_CALLS_A_MINUTE=500 if you do not want to wait for the limit on AI calls.
 const BASE = process.env.APP_URL ?? "http://127.0.0.1:3100";
 type J = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 let bad = 0;
@@ -30,6 +31,7 @@ for (const [i, p] of people.entries()) await S[i].post("join", { token: p.token 
 check("Day 2 is closed until the company opens it", (await S[0].post("ask", { text: "Hello" })).status === 400);
 
 // ── Day 1: the first is sharp, the second needs a push, the third needs help
+const { TASKS, DRILLS, DAY1_STEPS } = await import("../../lib/sprint/content"), { SOLUTIONS } = await import("./solutions");
 const WHY: Record<string, string[]> = {
   "slow.why": ["The loop asked the database twice for every order, so I would say 10,001 trips. The join makes it one query, the limit keeps only 50 rows and the index lets it find them fast.", "It is one query now instead of many in a loop so it is faster", "It is shorter"],
   "slow.deeper": ["When new orders arrive everything shifts, so page 2 shows the same orders again. A time stays fixed.", "Because new orders arrive the pages move and you see some again", "Page numbers are slower I think"],
@@ -39,25 +41,39 @@ const WHY: Record<string, string[]> = {
   "twice.deeper": ["If they all retry at the same time you get a second spike. The random part spreads them out and gives it time to recover.", "So they do not all come back at the same time", "To be polite to the server"],
   "lab.defend": ["I protect real buyers, also the campus students behind one address. The bot with 400 accounts still gets through, so I would watch how many orders one address makes.", "I protect buyers. Some bots still get in. I would monitor refused requests.", "It blocks bots"],
 };
+const MORE: Record<string, string[]> = {
+  "road.why": ["The server waits for the payment company at the charge line. If that company is slow for nine seconds, the buyer waits nine seconds. I would write down the time before and after each await and compare.", "I would check if the database or the payment is slow", "Restart the server"],
+  "line.why": ["First I ask what was slow that night. If the database was full, ten servers only open more connections and make it worse. I would try a queue for payments first, and a cache for the photos.", "I ask if the servers were the problem. Maybe a queue", "Yes rent them"],
+};
 const HITS: Record<string, number[]> = { slow: [7, 3], lastpair: [8, 10], twice: [12, 5] };
 await Promise.all(S.map(async (_, i) => {
-  await must(i, "open", { step: "brief" }); await must(i, "done", { step: "brief" });
+  // an open question is a conversation of up to three rounds
+  const talk = async (step: string, texts: string[]) => { await must(i, "open", { step }); for (const text of texts) { const v = await must(i, "explain", { step, text }); if (v.state?.answers.some((a: J) => a.step === step && a.data.done)) return; } check(`${step} ends after three rounds`, false); };
+  const again = ["I am not sure, but I think two people at the same time is the problem.", "Then I would want it to happen in one step."];
+  const code = async (id: string) => { const t = DRILLS.find(x => x.id === id)!; if (i === 2) await must(i, "drill", { task: id, code: t.starter, passed: [] }); await must(i, "drill", { task: id, code: SOLUTIONS[id], passed: t.tests.map(x => x.name) }); };
+  await must(i, "place", { chapter: "road", beat: 3, t: 4.5, board: true });
+  await must(i, "mentor", { step: "road.talk", beat: 2, answer: true, text: ["Maybe the kitchen, but from my table I cannot see it. I would ask the waiter.", "The waiter I think", "No idea"][i] });
+  if (i === 0) await must(i, "mentor", { step: "road.talk", beat: 4, sel: "It can go silent", text: "How long should we wait before we call it silent?" });
+  await must(i, "quiz", { case: "road", pick: i === 2 ? 0 : 1, sure: 2 }); await talk("road.why", [MORE["road.why"][i], ...again]);
   for (const c of ["slow", "lastpair", "twice"]) {
     await must(i, "open", { step: `${c}.spot` });
     if (i > 0) await must(i, "spot", { case: c, line: 1 });
-    if (i === 2) { await must(i, "spot", { case: c, hint: true }); await must(i, "spot", { case: c, hint: true }); await must(i, "spot", { case: c, line: HITS[c][1] }); await must(i, "spot", { case: c, line: HITS[c][0] }); }
+    if (i === 2) { await must(i, "spot", { case: c, show: true }); await must(i, "spot", { case: c, line: HITS[c][1] }); await must(i, "spot", { case: c, line: HITS[c][0] }); }
     else for (const line of HITS[c]) await must(i, "spot", { case: c, line });
     await must(i, "quiz", { case: c, pick: i === 2 ? 0 : { slow: 3, lastpair: 2, twice: 1 }[c], sure: 3 - i });
     await must(i, "done", { step: `${c}.try` });
-    for (const b of ["why", "deeper"]) { const step = `${c}.${b}`; await must(i, "open", { step }); let v = await must(i, "explain", { step, text: WHY[step][i] }); if (!v.state?.answers.some((a: J) => a.step === step && a.data.done)) v = await must(i, "explain", { step, text: "I am not sure, but I think two people at the same time is the problem." }); }
+    for (const b of ["why", "deeper"]) await talk(`${c}.${b}`, [WHY[`${c}.${b}`][i], ...again]);
+    if (c !== "lastpair") await code(`${c}.code`);
   }
   const lab = i === 2 ? { perAccount: 20, perAddress: 20, shared: false } : { perAccount: 5, perAddress: 1000, shared: true };
   await must(i, "lab", lab); await must(i, "lab", { ...lab, keep: true });
-  await must(i, "explain", { step: "lab.defend", text: WHY["lab.defend"][i] }); if (i === 2) await must(i, "explain", { step: "lab.defend", text: "Campus students get blocked" });
+  await talk("lab.defend", [WHY["lab.defend"][i], "Campus students get blocked", "I would raise the limit for one address"]);
+  await must(i, "done", { step: "line.try" }); await talk("line.why", [MORE["line.why"][i], ...again]); await code("line.code");
   await must(i, "done", { step: "wrap" });
 }));
 let s0 = (await S[0].get()).body;
-check("Day 1 can be finished", new Set(s0.answers.filter((a: J) => a.data.done).map((a: J) => a.step)).size === 19);
+check("Day 1 can be finished", new Set(s0.answers.filter((a: J) => a.data.done).map((a: J) => a.step)).size === DAY1_STEPS.length);
+check("the lesson remembers the second they stopped at", s0.place?.chapter === "road" && s0.place.beat === 3 && s0.place.t === 4.5);
 check("students never receive their levels", s0.answers.every((a: J) => a.level === null && a.note === ""));
 
 // ── Day 2
@@ -74,10 +90,12 @@ const BUILD = [
 ];
 await Promise.all(S.map(async (_, i) => {
   await must(i, "startClient"); for (const text of ASK[i]) await must(i, "ask", { text });
+  await must(i, "draft"); if (i === 0) { for (const id of ["lastpair", "silence", "rush"]) await must(i, "trial", { id }); await must(i, "trial", { what: "What if the internet in the shop goes down?" }); } if (i === 1) await must(i, "trial", { id: "rush" });
   await must(i, "notes", { text: ["The shop sells from the same boxes. Payment limit is 10 a second.", "A second server made it worse.", "Launch in three weeks."][i] });
   for (const text of BUILD[i]) await must(i, "build", { text });
 }));
 s0 = (await S[0].get()).body;
+check("the notebook wrote itself", s0.pad.length > 6 && new Set(s0.pad.map((n: J) => n.topic)).size > 3);
 const doc = structuredClone(s0.design); for (const e of doc.edgeCases) e.handling ||= "Refuse it early and tell the buyer the truth."; for (const d of doc.decisions) d.why ||= "It protects the stock and the budget.";
 await must(0, "design", { doc });
 check("secret facts are not sent to the student", !JSON.stringify(s0).includes("revealed") && s0.messages.every((m: J) => !m.meta.kind));
@@ -90,6 +108,15 @@ const b = lastId(await must(1, "say", { text: "Good point. But what if the shop 
 const c = lastId(await must(1, "say", { text: "I think we need a load balancer and three servers." }));
 await must(0, "say", { text: "The owner said more servers made it worse. The problem is the database, so a cache for product pages helps more.", replyTo: c });
 await must(2, "say", { text: "I agree with holding back pairs for the shop. Let us do it, and put a queue before payments because of the 10 a second.", replyTo: b });
+await must(1, "react", { message: a, kind: "agree" }); await must(2, "react", { message: c, kind: "unsure" });
+check("a practice teammate stays out of a real team", (await S[0].post("mate")).status === 400);
+s0 = (await S[0].get()).body; check("everyone sees what only one of them found out", s0.finds.some((f: J) => f.by.length === 1) && s0.mateDesigns.length === 2);
+await must(0, "room", { doc: s0.design, version: s0.solution.version, from: "their own solution" });
+await must(0, "trial", { where: "room", id: "till" });
+const idea = lastId(await must(2, "say", { text: "Hold 10 pairs back for the shop, so a slow connection cannot sell a pair twice.", propose: true }));
+await must(0, "vote", { message: idea, yes: true }); await must(1, "vote", { message: idea, yes: true });
+const prop = async () => (await S[0].get()).body.messages.find((m: J) => m.id === idea).meta.proposal; let pr = await prop(); for (let n = 0; n < 40 && pr.status !== "in"; n++) { await new Promise(z => setTimeout(z, 1000)); pr = await prop(); }
+check("an idea everyone agrees with goes into the plan", pr.status === "in" && Object.keys(pr.votes).length === 3);
 await must(1, "scribe"); let v = {} as J, same = 0;
 for (let n = 0; n < 60 && same < 3; n++) { await new Promise(r => setTimeout(r, 1000)); const now = (await S[2].get()).body.solution as J; same = now.version === v.version && now.doc.parts.length ? same + 1 : 0; v = now; } // the scribe may still be writing
 check("the scribe built a shared solution", v.doc.parts.length >= 3);
@@ -103,7 +130,6 @@ check("a sent solution cannot change", (await S[1].post("room", { doc: v.doc, ve
 
 // ── Day 3
 await admin.post("day", { team, day: 3 });
-const { TASKS } = await import("../../lib/sprint/content"), { SOLUTIONS } = await import("./solutions");
 await Promise.all(S.map(async (_, i) => {
   for (const t of TASKS) { await must(i, "open", { step: t.id }); await must(i, "submitTask", { task: t.id, code: i === 2 ? t.starter : SOLUTIONS[t.id], passed: t.tests.filter(x => i === 0 || !x.edge).filter((_, n) => i < 2 || n < 1).map(x => x.name) }); }
   await must(i, "open", { step: "incident" }); await must(i, "look", { kind: "panel", step: "incident", what: "database" });

@@ -2,36 +2,27 @@
 import { useEffect, useState } from "react";
 import { ArrowRight, Check } from "lucide-react";
 import { INCIDENT, TASKS, type Task } from "@/lib/sprint/content";
-import type { Msg, Report, Sketch, StudentState } from "@/lib/sprint/types";
-import { lastReply, stepDone, type Props } from "./Day1";
-import { Board, sketch } from "./Board";
-import { Host } from "./Host";
-import { reply, useStory, useVoice } from "./voice";
+import type { Report, StudentState } from "@/lib/sprint/types";
+import { Corner, stepDone, type Props as All } from "./mentor";
 import { runTests, type Result } from "./runner";
+import { Editor, Results } from "./Tasks";
+
+type Props = Omit<All, "extras">;
 
 const STEPS = [...TASKS.map(t => ({ id: t.id, name: t.title })), { id: "incident", name: "Launch night" }, { id: "message", name: "Tell the owner" }, { id: "report", name: "Your report" }];
-export default function Day3({ s, act, busy }: Props) {
+export default function Day3({ s, act, busy, extras }: All) {
   const first = STEPS.find(x => x.id !== "report" && !stepDone(s, x.id))?.id ?? "report";
   const [at, setAt] = useState(first), task = TASKS.find(t => t.id === at);
   // the incident clock starts when the student opens it, not when the page loads
   useEffect(() => { if (at !== "report" && at !== "incident") void act("open", { step: at }); }, [at]); // eslint-disable-line react-hooks/exhaustive-deps
-  const voice = useVoice(), story = useStory(at === "report" ? "message" : at, false), [aside, setAside] = useState<Msg | null>(null), opening = story.before?.[0], done = stepDone(s, at), { play: tell, stop } = voice;
-  useEffect(() => { if (opening && at !== "report" && !done) tell([opening]); }, [at, Boolean(opening)]); // eslint-disable-line react-hooks/exhaustive-deps
-  const go = (x: string) => { stop(); setAside(null); setAt(x); };
-  const send = async (_: string, text: string) => {
-    stop();
-    const v = await act("mentor", { step: at, text }); if (!v) return false;
-    const m = lastReply(v.state, at); if (m && !s.me.human) { setAside(m); tell(reply(m)); }
-    return true;
-  };
-  const tabs = <div className="steps3">{STEPS.map((x, i) => <button key={x.id} aria-pressed={at === x.id} disabled={STEPS.findIndex(y => y.id === first) < i} onClick={() => go(x.id)}>{(x.id === "report" ? Boolean(s.report) : stepDone(s, x.id)) && <Check aria-hidden />}{x.name}</button>)}</div>;
-  if (at === "report") return <main className="stage" style={{ flex: 1 }}><div className="in" style={{ maxWidth: 860 }}>{tabs}<ReportView s={s} act={act} busy={busy} /></div></main>;
-  return <div className="film"><main className="stage"><div className="in">{tabs}{aside?.meta.sketch ? <Board frame={sketch(aside.meta.sketch as Sketch)} label={aside.text} /> : null}
+  const tabs = <div className="steps3">{STEPS.map((x, i) => <button key={x.id} aria-pressed={at === x.id} disabled={STEPS.findIndex(y => y.id === first) < i} onClick={() => setAt(x.id)}>{(x.id === "report" ? Boolean(s.report) : stepDone(s, x.id)) && <Check aria-hidden />}{x.name}</button>)}</div>;
+  if (at === "report") return <main className="stage" style={{ flex: 1 }}><div className="in">{tabs}<div className="stack" style={{ maxWidth: 860 }}><ReportView s={s} act={act} busy={busy} /></div></div></main>;
+  return <><main className="stage" style={{ flex: 1 }}><div className="in">{tabs}
     {task && <Coding key={task.id} task={task} s={s} act={act} busy={busy} />}
     {at === "incident" && <Incident s={s} act={act} busy={busy} />}
     {at === "message" && <Tell s={s} act={act} busy={busy} />}
-    {stepDone(s, at) && <div><button className="btn" onClick={() => go(STEPS[STEPS.findIndex(x => x.id === at) + 1].id)}>Continue <ArrowRight aria-hidden /></button></div>}
-  </div></main><Host s={s} voice={voice} busy={busy} send={send}>{aside && <button className="btn sm" onClick={() => { setAside(null); stop(); }}>Back to my task</button>}</Host></div>;
+    {stepDone(s, at) && <div><button className="btn" onClick={() => setAt(STEPS[STEPS.findIndex(x => x.id === at) + 1].id)}>Continue <ArrowRight aria-hidden /></button></div>}
+  </div></main><Corner key={at} s={s} act={act} busy={busy} extras={extras} step={at} opener={stepDone(s, at) ? undefined : extras.openers[at]} /></>;
 }
 function Coding({ task, s, act, busy }: Props & { task: Task }) {
   const done = s.answers.find(a => a.step === task.id), key = `lx-${s.me.id}-${task.id}`;
@@ -39,10 +30,9 @@ function Coding({ task, s, act, busy }: Props & { task: Task }) {
   const change = (v: string) => { setCode(v); localStorage.setItem(key, v); };
   const test = async () => { setRun(true); const r = await runTests(task, code); setRes(r); setRun(false); void act("run", { task: task.id, passed: r.results.filter(x => x.ok).length, total: task.tests.length }); return r; };
   return <><h1>{task.title}</h1><div className="card stack"><p>{task.story}</p><ul className="rules">{task.rules.map(r => <li key={r}>{r}.</li>)}</ul></div>
-    <textarea className="editor" spellCheck={false} aria-label="Your code" value={code} readOnly={!!done} onChange={e => change(e.target.value)} onKeyDown={e => { if (e.key === "Tab" && !e.shiftKey) { e.preventDefault(); const t = e.currentTarget, a = t.selectionStart; change(code.slice(0, a) + "  " + code.slice(t.selectionEnd)); requestAnimationFrame(() => t.setSelectionRange(a + 2, a + 2)); } }} />
+    <Editor value={code} readOnly={!!done} onChange={change} />
     {!done && <div className="row"><button className="btn alt" disabled={run} onClick={test}>{run ? "Running" : "Run the tests"}</button><button className="btn" disabled={run || !!busy} onClick={async () => { const r = await test(); await act("submitTask", { task: task.id, code, passed: r.results.filter(x => x.ok).map(x => x.name) }); }}>Hand it in</button><span className="soft small">You can hand it in once, also when some tests fail.</span></div>}
-    {res?.error && <p className="err">{res.error}</p>}
-    {res && res.results.length > 0 && <div className="card">{res.results.map(r => <div key={r.name} className="test"><b className={r.ok ? "ok" : "no"}>{r.ok ? "Pass" : "Fail"}</b><span>{r.name}{r.error && <><br /><span className="soft small">{r.error}</span></>}</span></div>)}</div>}
+    {res && <Results res={res} />}
     {done && !res && <p className="card">Handed in with {(done.data.passed as string[]).length} of {String(done.data.total)} tests passing.</p>}</>;
 }
 type Action = { id: string; name: string; result: string; good: number; seconds: number };

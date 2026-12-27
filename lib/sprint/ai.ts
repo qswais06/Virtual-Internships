@@ -9,7 +9,7 @@ const MODEL = process.env.SPRINT_MODEL || "claude-opus-5-6";
 export const aiOn = () => Boolean(process.env.ANTHROPIC_API_KEY);
 export const quoted = (label: string, text: string) => `<${label}>\n${text.replaceAll(`</${label}>`, "")}\n</${label}>`;
 
-type Turn = { role: "user" | "assistant"; content: string };
+type Turn = { role: "user" | "assistant"; content: string | unknown[] };
 type Schema = Record<string, unknown>;
 export const obj = (properties: Record<string, unknown>): Schema => ({ type: "object", properties, required: Object.keys(properties), additionalProperties: false });
 export const list = (items: unknown): Schema => ({ type: "array", items });
@@ -19,13 +19,13 @@ export const oneOf = (values: readonly (string | number)[]): Schema => ({ type: 
 function clean<T>(v: T): T {
   if (typeof v === "string") return sanitizeAiText(v) as T;
   if (Array.isArray(v)) return v.map(clean) as T;
-  if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, /^(id|from|to|kind|status|did|person)$/.test(k) ? x : clean(x)])) as T;
+  if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, /^(id|from|to|kind|status|did|person|part|verdict|vote|topic)$/.test(k) ? x : clean(x)])) as T;
   return v;
 }
 
 export async function ask<T>(system: string, turns: Turn[], schema: Schema, effort: "low" | "medium" = "low"): Promise<T | null> {
   if (!aiOn()) return null;
-  const messages = turns.filter(t => t.content.trim());
+  const messages = turns.filter(t => (typeof t.content === "string" ? t.content.trim() : t.content.length));
   while (messages.length && messages[0].role === "assistant") messages.shift();
   const client = new Anthropic({ timeout: 90_000, maxRetries: 1 });
   for (let attempt = 0; attempt < 2; attempt++) {

@@ -14,17 +14,17 @@ function tooMany(key: string, most: number) {
   return recent.length >= most;
 }
 
-// Reads out one part of a reply the mentor already gave this student. It never reads other text.
+// Reads out one part of a reply the mentor or the owner already gave this student. It never reads other text.
 export async function GET(req: NextRequest) {
   const p = await student(); if (!p) return no("Open your invite link to start.", 401);
   const id = Number(req.nextUrl.searchParams.get("m")), part = Number(req.nextUrl.searchParams.get("part"));
   if (!Number.isSafeInteger(id) || !Number.isSafeInteger(part)) return no("Not understood.", 400);
-  const m = await one<{ body: string }>("select body from sprint.messages where id=$1 and person_id=$2 and thread='mentor' and role='mentor'", [id, p.id]);
+  const m = await one<{ body: string; role: string }>("select body, role from sprint.messages where id=$1 and person_id=$2 and role in ('mentor','client') and thread=role", [id, p.id]);
   const text = m && spoken(m.body)[part];
   if (!text) return no("Not found.", 404);
   if (tooMany(`speak ${p.id}`, 40)) return no("Wait a minute.", 429);
-  const r = await speak(text);
-  return r ? new Response(r.body, { headers: { "Content-Type": "audio/mpeg", "Cache-Control": "private, max-age=86400" } }) : no("No voice right now.", 503);
+  const r = await speak(text, m.role === "client" ? "owner" : "mentor");
+  return r ? new Response(new Uint8Array(r), { headers: { "Content-Type": "audio/mpeg", "Cache-Control": "private, max-age=86400" } }) : no("No voice right now.", 503);
 }
 
 // Turns a spoken answer into text. The recording is not stored here.

@@ -8,8 +8,10 @@ Do not read from, write to or sync with the Balesh repository or its database.
 
 - `lib/sprint/content.ts`: what students see. `story.ts`: answers and the client's true story, server only.
 - `lib/sprint/student.ts`, `admin.ts`: every action. `metrics.ts`: the five measures. `ai.ts`: the only door to the model.
-- `lib/sprint/narration.ts`: the mentor's spoken story and its drawings, server only. After changing a line run `npm run voice`. `voice.ts`: speaking and listening.
-- `components/sprint/`: all screens. `app/api/sprint`, `app/api/admin`: the two routes.
+- `lib/sprint/course.ts`: the Day 1 pages, what the mentor says about them and what they draw, server only. A drawing or highlight starts when its cue word is spoken. `narration.ts`: short spoken reactions. After changing a spoken line run `npm run voice`. `voice.ts`: speaking and listening.
+- `lib/sprint/trials.ts`: the situations students can test a design against, and the practice teammate.
+- `components/sprint/`: all screens. `player.ts` plays the lesson to the second, `pen.tsx` draws everything by hand, `mentor.tsx` is every conversation with the mentor or the owner, `Tasks.tsx` the exercises, `Room.tsx` the team room. `app/api/sprint`, `app/api/admin`: the two routes.
+- Nothing in the lesson is locked: a student can stop, ask or jump anywhere, and comes back to the same second.
 - Every AI call needs a fallback for a null answer. Never send levels, notes or story facts to a student.
 - People at the company decide. Scores never pick or reject anyone.
 

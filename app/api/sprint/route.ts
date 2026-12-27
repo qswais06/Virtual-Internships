@@ -1,14 +1,15 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { byToken, sameOrigin, signInStudent, student } from "@/lib/sprint/auth";
 import { log, q } from "@/lib/sprint/db";
-import { Say, studentAct, studentState, tellStep } from "@/lib/sprint/student";
+import { Say, studentAct, studentState } from "@/lib/sprint/student";
+import { chapter, extras } from "@/lib/sprint/voice";
 
 export const maxDuration = 120;
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
 
 export async function GET(req: NextRequest) {
-  const p = await student(), step = req.nextUrl.searchParams.get("story");
-  if (p && step !== null) { const t = await tellStep(p, step); return t ? json(t) : json({ error: "Not found." }, 404); }
+  const p = await student(), id = req.nextUrl.searchParams.get("chapter");
+  if (p && id !== null) { const c = id === "extras" ? extras() : chapter(id); return c ? json(c) : json({ error: "Not found." }, 404); }
   return p ? json(await studentState(p)) : json({ error: "Open your invite link to start." }, 401);
 }
 

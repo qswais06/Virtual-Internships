@@ -1,5 +1,22 @@
-// Reference answers for the Day 3 tasks. Spoilers: students should not read this repository.
+// Reference answers for the coding exercises on Day 1 and the tasks on Day 3. Spoilers: students should not read this repository.
 export const SOLUTIONS: Record<string, string> = {
+  "slow.code": `function attachItems(orders, items) {
+  const byId = new Map();
+  for (const o of orders) { o.items = []; byId.set(o.id, o); }
+  for (const i of items) byId.get(i.order_id)?.items.push(i);
+}`,
+  "twice.code": `function payOnce(store, order, charge) {
+  const key = "order " + order.id, before = store.get(key);
+  if (before !== undefined) return before;
+  const receipt = charge(order.total);
+  store.set(key, receipt);
+  return receipt;
+}`,
+  "line.code": `function plan(waiting, perSecond) {
+  const when = {};
+  [...new Set(waiting)].forEach((id, i) => { when[id] = Math.floor(i / perSecond); });
+  return when;
+}`,
   limiter: `function createLimiter({ limit, windowMs }) {
   const seen = new Map();
   return {

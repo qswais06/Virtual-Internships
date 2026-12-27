@@ -1,6 +1,7 @@
 import "server-only";
 import { aiOn } from "./ai";
 import { newToken } from "./auth";
+import { DAY1_STEPS } from "./content";
 import { one, q } from "./db";
 import { loadPerson, metricsFor } from "./metrics";
 import { FACTS } from "./story";
@@ -20,7 +21,7 @@ export async function adminState() {
     return {
       id, name: d.name, teamId: d.teamId, token: d.token, joined: d.joined, online: d.online, lastSeen: d.lastSeen, human: d.human, offer: d.offer, hasReport: Boolean(d.report), metrics: m,
       waiting: d.human && Boolean(flags && (!lastHuman || lastHuman.id < flags.id)),
-      done1: new Set(d.answers.filter(a => a.data.done).map(a => a.step).filter(s => /\.|brief|wrap/.test(s))).size,
+      done1: new Set(d.answers.filter(a => a.data.done).map(a => a.step).filter(s => DAY1_STEPS.includes(s))).size, wrapped: d.answers.some(a => a.step === "wrap"),
       asked: m.asked, designDone: Boolean(d.designAt), done3: d.answers.filter(a => ["limiter", "events", "incident", "message"].includes(a.step) && a.data.done).length,
       step: d.events.filter(e => e.kind === "open").at(-1)?.step ?? "",
     };
@@ -40,7 +41,7 @@ export async function adminTeam(id: string) {
   const [t, people, msgs, s, revs, canon] = await Promise.all([
     one<{ id: string; name: string; day: number }>("select id, name, day from sprint.teams where id=$1", [id]),
     q<{ id: string; name: string }>("select id, name from sprint.people where team_id=$1 order by created_at", [id]),
-    q("select id, person_id, role, author, body, reply_to, at from sprint.messages where team_id=$1 and thread='team' order by id", [id]),
+    q("select id, person_id, role, author, body, reply_to, meta, at from sprint.messages where team_id=$1 and thread='team' order by id", [id]),
     one<{ doc: Design; version: number; ideas: Idea[]; approvals: string[]; sent_at: Date | null; client_reply: string | null }>("select * from sprint.solutions where team_id=$1", [id]),
     q("select version, person_id, summary, at from sprint.revisions where team_id=$1 order by id", [id]),
     q<{ detail: string }>("select detail from sprint.canon order by id"),
@@ -48,7 +49,7 @@ export async function adminTeam(id: string) {
   if (!t) throw new Say("No such team.");
   return {
     ...t, people, canon: canon.map(c => c.detail),
-    messages: msgs.map(m => ({ id: m.id as number, personId: m.person_id as string | null, role: m.role as string, author: m.author as string, text: m.body as string, replyTo: m.reply_to as number | null, at: +m.at })),
+    messages: msgs.map(m => ({ id: m.id as number, personId: m.person_id as string | null, role: m.role as string, author: m.author as string, text: m.body as string, replyTo: m.reply_to as number | null, meta: m.meta as Record<string, unknown>, at: +m.at })),
     solution: s ? { doc: s.doc, version: s.version, ideas: s.ideas, approvals: s.approvals, sentAt: s.sent_at ? +s.sent_at : null, clientReply: s.client_reply } : null,
     revisions: revs.map(r => ({ version: r.version as number, by: people.find(p => p.id === r.person_id)?.name ?? "Scribe", summary: r.summary as string, at: +r.at })),
   };

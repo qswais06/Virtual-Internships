@@ -159,14 +159,24 @@ export function spoken(text: string): string[] {
 }
 export const caseById = (id: string) => CASES.find(c => c.id === id);
 
-export const DAY1_STEPS = [
-  "brief",
-  ...CASES.flatMap(c => ["spot", "quiz", "try", "why", "deeper"].map(b => `${c.id}.${b}`)),
-  "lab.tune", "lab.defend", "wrap",
+// The six chapters of Day 1. Students can do them, and everything inside them, in any order.
+export const CHAPTERS = [
+  { id: "road", name: "What happens when you tap Buy", short: "The road", steps: ["road.quiz", "road.why"] },
+  { id: "slow", name: "Asking the database well", short: "The slow page", steps: ["slow.spot", "slow.quiz", "slow.try", "slow.why", "slow.code", "slow.deeper"] },
+  { id: "lastpair", name: "Two buyers, one pair", short: "The last pair", steps: ["lastpair.spot", "lastpair.quiz", "lastpair.try", "lastpair.why", "lastpair.deeper"] },
+  { id: "twice", name: "Paying exactly once", short: "Paid twice", steps: ["twice.spot", "twice.quiz", "twice.try", "twice.why", "twice.code", "twice.deeper"] },
+  { id: "lab", name: "The gate", short: "The gate", steps: ["lab.tune", "lab.defend"] },
+  { id: "line", name: "When everyone comes at once", short: "The rush", steps: ["line.try", "line.why", "line.code"] },
 ] as const;
+export const DAY1_STEPS: readonly string[] = [...CHAPTERS.flatMap(c => c.steps as readonly string[]), "wrap"];
+export const MORE_ASK: Record<string, string> = {
+  "road.why": "A buyer taps Buy and watches a circle spin for nine seconds. Pick one of the waits in this file and tell the story of how it could cause that. How would you find out if you are right?",
+  "line.why": "Rasif is quiet all month and then has five crazy minutes. A friend tells the owner: just rent ten servers. What do you ask before you say yes, and which tool would you try first?",
+};
+export const ROAD_QUIZ_ASK = { ask: "The server crashes right after the payment, before the answer goes back to the phone. What is true now?", options: ["Nothing happened, the buyer can try again", "The buyer has paid and does not know it", "The payment cancels itself", "The database undoes everything"] };
 
 export const LAB = {
-  title: "Design the gate",
+  title: "Set the gate yourself",
   story: "Next launch, 11,000 requests arrive in the first minute. Most of them are bots. Decide who gets through, and live with the result.",
   defend: "Defend your settings to me. Who did you decide to protect, who gets hurt by your choice, and what would you watch on launch night to know you were wrong?",
 };
@@ -194,6 +204,44 @@ export function runLab(c: LabConfig) {
   return { groups, buyersBlocked: pct(true, g => g.sent - g.through), botsThrough: pct(false, g => g.through) };
 }
 export const labGood = (r: { buyersBlocked: number; botsThrough: number }) => r.buyersBlocked <= 2 && r.botsThrough <= 30;
+
+// ── Small pieces of code to write on Day 1. Same runner as Day 3, as many tries as you like.
+export const DRILLS: Task[] = [
+  { id: "slow.code", title: "Put the items back with their orders", story: "One trip brought the orders. A second trip brought all their items in one flat list. Now give every order its own items.",
+    rules: ["Every order gets an items list, also when it is empty", "An item belongs to the order whose id equals its order_id", "Go through the items once, not once for each order"],
+    starter: `function attachItems(orders, items) {
+
+}`,
+    tests: [
+      { name: "gives each order its own items", body: `const o=[{id:1},{id:2}]; attachItems(o,[{order_id:2,n:"a"},{order_id:1,n:"b"},{order_id:2,n:"c"}]); eq(o.map(x=>x.items.map(i=>i.n).join("")),["b","ac"]);` },
+      { name: "an order without items gets an empty list", body: `const o=[{id:1}]; attachItems(o,[]); eq(o[0].items,[]);` },
+      { name: "stays fast with 20,000 orders", edge: true, body: `const o=[],t=[]; for(let i=0;i<20000;i++){o.push({id:i});t.push({order_id:i});} const a=Date.now(); attachItems(o,t); if(Date.now()-a>250) throw new Error("too slow: does it look through all items for every order?"); eq(o[19999].items.length,1);` },
+    ] },
+  { id: "twice.code", title: "Charge once, whatever happens", story: "charge() moves money every time it is called. store remembers things between calls. Make payOnce safe to repeat.",
+    rules: ["store.get(key) gives what was saved, or undefined", "store.set(key, value) saves it", "The same order always gives back the same receipt"],
+    starter: `function payOnce(store, order, charge) {
+  return charge(order.total);
+}`,
+    tests: [
+      { name: "charges the first time", body: `let n=0; const s=new Map(); eq(payOnce(s,{id:7,total:95},t=>{n++;return {paid:t}}),{paid:95}); eq(n,1);` },
+      { name: "the second call does not charge again", body: `let n=0; const s=new Map(),c=t=>{n++;return {paid:t,n}}; payOnce(s,{id:7,total:95},c); eq(payOnce(s,{id:7,total:95},c),{paid:95,n:1}); eq(n,1);` },
+      { name: "two different orders are two charges", body: `let n=0; const s=new Map(),c=()=>{n++;return n}; payOnce(s,{id:1,total:95},c); payOnce(s,{id:2,total:95},c); eq(n,2);` },
+      { name: "a charge that failed can be tried again", edge: true, body: `let n=0; const s=new Map(),c=()=>{n++; if(n===1) throw new Error("down"); return "ok"}; try{payOnce(s,{id:1,total:95},c)}catch(e){} eq(payOnce(s,{id:1,total:95},c),"ok");` },
+    ] },
+  { id: "line.code", title: "Who leaves the line, and when", story: "Orders arrive together and leave at a steady speed. Tell every order in which second it is sent, starting from second 0.",
+    rules: ["waiting is a list of order ids, first come first served", "At most perSecond orders leave in one second", "Give back an object from order id to second"],
+    starter: `function plan(waiting, perSecond) {
+  const when = {};
+
+  return when;
+}`,
+    tests: [
+      { name: "the first ones leave at second 0", body: `eq(plan(["a","b"],2),{a:0,b:0});` },
+      { name: "the next ones wait a second", body: `eq(plan(["a","b","c","d","e"],2),{a:0,b:0,c:1,d:1,e:2});` },
+      { name: "nobody waiting, nothing to send", edge: true, body: `eq(plan([],5),{});` },
+      { name: "the same order in the line twice is sent once", edge: true, body: `eq(plan(["a","a","b"],1),{a:0,b:1});` },
+    ] },
+];
 
 // ── Day 3
 export type Task = { id: string; title: string; story: string; rules: string[]; starter: string; tests: { name: string; edge?: boolean; body: string }[] };

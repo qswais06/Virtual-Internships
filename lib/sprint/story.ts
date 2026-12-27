@@ -1,4 +1,5 @@
 import "server-only";
+import { OWNER_OPENING } from "./course";
 import type { CaseId } from "./types";
 
 // Server only: answers, the client's one true story, and what good reasoning looks like.
@@ -85,6 +86,29 @@ export const CASE_KEY: Record<CaseId, { problems: Problem[]; quiz: number; quizW
     },
   },
 };
+// The first and the last chapter have open questions too.
+export const MORE_KEY: Record<string, Open> = {
+  "road.why": {
+    concepts: [
+      { name: "names one wait and who is slow there", test: /reserve|createorder|pay|database|payment|await|line [0-9]/i },
+      { name: "tells how it becomes nine seconds", test: /slow|wait|many|busy|queue|loop|again|retry|full|each|everyone/i },
+      { name: "measures each stop to find out", test: /measure|log|time (each|it|how)|timer|print|trace|how long|record|start and end/i },
+    ],
+    push: "Okay, that could be it. But how would you prove it? You have three waits, and only one of them is guilty.",
+    explain: "Any of the three could do it. You don't guess, you measure. Write down the time before and after each wait, for one real order, and the slow stop shows itself.",
+  },
+  "line.why": {
+    concepts: [
+      { name: "asks where the narrow door is", test: /bottleneck|narrow|where|database|which part|what is slow|connection/i },
+      { name: "more servers share one database", test: /same database|one database|connection|kitchen|share/i },
+      { name: "picks a calm tool and says why", test: /cache|queue|line/i },
+      { name: "names the cost of the choice", test: /old|wait|cost|money|pay|budget|stale|tell (them|the buyer)/i },
+    ],
+    push: "Say they rent the ten servers. All ten talk to the same database. What does the database feel?",
+    explain: "First ask what is slow. If it's the one database, ten servers make it worse. A cache takes the looking away from it, and a queue lets the buying happen at a speed it can take. Both have a price: old copies, and people who wait.",
+  },
+};
+export const ROAD_QUIZ = { right: 1, why: "The money moved, and nobody told the buyer. The order exists and the phone shows an error. This is the silent ending, and you will meet it again." };
 export const LAB_KEY: Open = {
   concepts: [
     { name: "names who is protected", test: /campus|student|real (buyer|customer|people)|buyers|home/i },
@@ -96,7 +120,7 @@ export const LAB_KEY: Open = {
   explain: "There is no perfect setting. An address limit punishes the campus, and account limits let a bot with 400 accounts through. Good engineers name the cost, and decide what to watch.",
 };
 
-export const OPENING = "Hello! Thank you for helping me. I own Rasif, we sell sneakers. Last month we did a launch for a new shoe. We had 180 pairs, and the website sold about 300! Then the site was so slow people were shouting at me on Instagram, and some say they paid two times. I am not a computer person. Can you fix my website before the next one?";
+export const OPENING = OWNER_OPENING.join(" ");
 
 export type Fact = { id: string; name: string; truth: string; when: string; test: RegExp; say: string };
 export const FACTS: Fact[] = [
