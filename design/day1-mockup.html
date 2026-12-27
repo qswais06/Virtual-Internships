@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Launch night, Day 1 mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&family=Geist:wght@400..650&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--teal:#1a93ac;--deep:#004e5f;--sky:#00b2ff;--ink:#0c1b2a;--mist:#f5f8fb;--tint:#e2eef1;--line:#dbe5ec;--soft:#526272;--red:#e5484d;--gold:#e5a83a;
+ --d:"Bricolage Grotesque",system-ui,sans-serif;--b:"Geist",system-ui,sans-serif;--m:"Geist Mono",ui-monospace,Consolas,monospace}
+*{box-sizing:border-box}html,body{height:100%}body{margin:0;font:400 16px/1.55 var(--b);color:var(--ink);background:var(--mist)}
+h1,h2,h3,p{margin:0}h1,h2,h3{font-family:var(--d);font-weight:600;line-height:1.12;letter-spacing:-.015em;text-wrap:balance}
+button,textarea{font:inherit;color:inherit}button{cursor:pointer}:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+.app{height:100dvh;display:grid;grid-template-rows:56px minmax(0,1fr)}
+.top{display:flex;align-items:center;gap:20px;padding:0 20px;background:#fff;border-bottom:1px solid var(--line)}
+.top b{font-family:var(--d);font-size:1.1rem}.top nav{display:flex;gap:4px}.top nav button{border:0;background:none;padding:8px 12px;border-radius:8px;color:var(--soft);font-weight:500}
+.top nav button[aria-current=page]{background:var(--tint);color:var(--deep)}.sp{flex:1}.left{color:var(--soft);font-size:.9rem}
+.btn{border:0;border-radius:10px;background:var(--deep);color:#fff;font-weight:600;padding:10px 18px;min-height:42px}.btn:hover{background:#00687e}.btn:disabled{background:#cfdbe3;color:#526272;cursor:default}
+.btn.q{background:#fff;color:var(--deep);box-shadow:inset 0 0 0 1px #b9cbd6}.btn.q:hover{background:var(--tint)}
+.ask{display:flex;align-items:center;gap:8px;border:0;background:none;font-weight:600;color:var(--deep);padding:8px 10px;border-radius:8px;white-space:nowrap}.ask:hover{background:var(--tint)}
+.ask i{width:26px;height:26px;border-radius:50%;background:var(--teal);display:block;position:relative}.ask i:after{content:"";position:absolute;left:7px;right:7px;top:14px;height:4px;border-bottom:2px solid #fff;border-radius:0 0 8px 8px}
+.view{display:none;min-height:0}.view.on{display:grid}
+#night{background:var(--ink);color:#e9f3f7;grid-template-columns:minmax(0,1fr) 330px;overflow:auto}
+.sky{padding:30px 12px 18px 36px;display:grid;grid-template-rows:auto minmax(320px,1fr);min-width:0}.sky h1{font-size:clamp(1.7rem,3vw,2.7rem);max-width:19ch}.sky p{color:#a9c0cd;max-width:58ch;margin-top:10px}
+#chart{width:100%;height:100%;min-height:320px}#chart text{font-family:var(--b);fill:#a9c0cd;font-size:14px}
+.pt{cursor:pointer}.pt .ring{fill:var(--ink);stroke:var(--sky);stroke-width:3}.pt.done .ring{fill:var(--teal);stroke:var(--teal)}.pt.half .ring{stroke:var(--gold)}.pt .lab{fill:#fff!important;font-weight:600;font-size:15px!important}
+.pt:hover .ring,.pt.sel .ring{stroke:#fff;stroke-width:4}.pt:focus-visible{outline:none}.pt:focus-visible .ring{stroke:#fff;stroke-width:6}
+.brief{background:#122638;padding:30px 26px;display:flex;flex-direction:column;gap:16px;overflow:auto}.brief h2{font-size:1.45rem}.brief p{color:#c3d5df}.brief ul{margin:0;padding:0;list-style:none;display:grid;gap:10px}
+.brief li{display:flex;gap:10px;align-items:center;color:#c3d5df}.tick{width:18px;height:18px;border-radius:50%;box-shadow:inset 0 0 0 2px #5d7a8c;flex:none}.tick.y{background:var(--teal);box-shadow:none}.brief .btn{background:#fff;color:var(--deep)}
+#work{grid-template-rows:auto minmax(0,1fr) auto}
+.bar{display:flex;align-items:center;gap:14px;padding:12px 20px;flex-wrap:wrap}.bar h2{font-size:1.25rem}
+.sw{display:flex;background:var(--tint);border-radius:12px;padding:4px}.sw button{border:0;background:none;border-radius:9px;padding:7px 18px;font-weight:600;color:var(--soft)}.sw button[aria-pressed=true]{background:#fff;color:var(--deep);box-shadow:0 1px 3px #0c1b2a26}
+.panes{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:1px;background:var(--line);border-top:1px solid var(--line);min-height:0}
+.pane{background:#fff;overflow:auto;display:none;min-width:0}.pane.on{display:flex;flex-direction:column}
+.learn{background:#fbfdfe}.lhead{padding:18px 22px 6px}.lhead h3{font-size:1.35rem}.lhead p{color:var(--soft);margin-top:4px;min-height:3.1em}
+#scene{width:100%;flex:1;min-height:200px}#scene text{font-family:var(--b);font-size:15px;fill:var(--ink)}#scene .mv{transition:transform .8s cubic-bezier(.3,.8,.3,1),opacity .4s}
+.ctl{display:flex;align-items:center;gap:12px;padding:12px 22px 18px}.seg{flex:1;display:flex;gap:4px}.seg button{flex:1;height:8px;border:0;border-radius:4px;background:#d5e1e8;padding:0}.seg button.p{background:var(--teal)}.seg button.stop{background:var(--gold)}
+.stopq{margin:0 22px 8px;background:var(--ink);color:#fff;border-radius:14px;padding:18px;display:none;gap:12px}.stopq.on{display:grid}.stopq h3{font-size:1.15rem;line-height:1.3}
+.stopq textarea,.discuss textarea{width:100%;border:0;border-radius:10px;padding:12px;min-height:72px;background:#fff;color:var(--ink);resize:vertical}
+.clock{display:flex;align-items:center;gap:12px;font-variant-numeric:tabular-nums}.clock div{flex:1;height:6px;border-radius:3px;background:#2b4256;overflow:hidden}.clock i{display:block;height:100%;background:var(--sky);width:100%}.stopq .btn{background:#fff;color:var(--deep);justify-self:start}
+.doc{padding:26px 30px 40px;max-width:74ch}.doc h3{font-size:1.5rem;margin-bottom:12px}.doc h4{font:600 1.05rem var(--d);margin:26px 0 8px}.doc p{margin-bottom:12px}
+.ev{background:none;border:0;border-bottom:2px dashed var(--teal);padding:0;text-align:left;font-weight:500}.ev:hover{background:var(--tint)}.ev.pin{background:#cfeaf0;border-bottom-style:solid}
+.doc table{border-collapse:collapse;width:100%;font:400 .84rem/1.4 var(--m)}.doc td,.doc th{text-align:left;padding:7px 10px 7px 0;border-bottom:1px solid var(--line);font-weight:400}.doc th{font-family:var(--b);color:var(--soft)}
+.chat{background:var(--mist);border-radius:4px 16px 16px 16px;padding:12px 16px;margin:8px 0;max-width:46ch}.chat b{display:block;font-size:.88rem}
+.code{background:#0f2030;color:#dcebf2}.code.on{display:grid;grid-template-columns:172px minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
+.tree{padding:16px 10px;border-right:1px solid #22394c;font-size:.88rem;grid-row:1/3;overflow:auto}.tree button{display:block;width:100%;text-align:left;border:0;background:none;padding:5px 8px;border-radius:6px;color:#a9c0cd}.tree button.f{padding-left:20px}.tree button[aria-current]{background:#1d3a50;color:#fff}
+#ed{border:0;background:none;padding:16px 18px;font:400 .86rem/1.65 var(--m);color:#e4f1f7;resize:none;white-space:pre;overflow:auto;width:100%;height:100%;min-height:260px;outline-offset:-3px}
+.run{border-top:1px solid #22394c;padding:12px 18px;display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}.run .btn{background:var(--teal);color:#04222b}.run ul{list-style:none;margin:0;padding:0;font-size:.9rem;display:grid;gap:3px;flex:1;min-width:220px}.ok:before{content:"Pass  ";color:#4ade80;font-weight:600}.no:before{content:"Fail  ";color:#f8a0a3;font-weight:600}
+.find{display:flex;gap:12px;align-items:center;padding:10px 20px;background:#fff;border-top:1px solid var(--line);flex-wrap:wrap}.find b{font-family:var(--d)}.find span.c{background:#cfeaf0;border-radius:7px;padding:4px 10px;font-size:.88rem;display:inline-block;margin:2px}
+#open{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);overflow:auto;background:#fff}
+.prob{padding:34px 36px}.prob h1{font-size:2rem;margin-bottom:14px}.prob>p{max-width:62ch;margin-bottom:12px}
+.opt{display:grid;gap:10px;margin:20px 0}.opt button{text-align:left;background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:14px 16px}.opt button:hover{border-color:var(--teal)}.opt button[aria-pressed=true]{border-color:var(--deep);background:var(--tint)}.opt b{display:block}
+.shelf{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.discuss{background:var(--mist);border-left:1px solid var(--line);padding:26px 28px;display:flex;flex-direction:column;gap:14px;min-height:0}.discuss h2{font-size:1.25rem}.msgs{flex:1;overflow:auto;display:flex;flex-direction:column;gap:10px;min-height:220px}
+.msg{padding:12px 16px;max-width:44ch;background:#fff;border-radius:4px 16px 16px 16px;align-self:flex-start}.msg.me{align-self:flex-end;background:var(--deep);color:#fff;border-radius:16px 4px 16px 16px}
+#mentor{position:fixed;right:16px;top:66px;width:min(350px,calc(100vw - 32px));background:#fff;border-radius:16px;box-shadow:0 24px 60px -12px #0c1b2a66;padding:18px;display:none;gap:12px;z-index:5}#mentor.on{display:grid}#mentor h3{font-size:1.1rem}#mentor textarea{border:1px solid var(--line);border-radius:10px;padding:10px;min-height:70px;width:100%}
+@media(max-width:1000px){.top .left,.bar .left{display:none}}
+@media(max-width:860px){.top{gap:8px;padding:0 10px}.top b{display:none}.top nav button{padding:8px}#night,#open{grid-template-columns:1fr}.sky{padding:22px 14px}.pane.on~.pane.on{display:none}.code.on{grid-template-columns:1fr}.tree{display:none}.prob,.discuss{padding:22px 18px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}#scene .mv{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+<header class="top"><b>Launch night</b>
+ <nav aria-label="Day 1"><button data-v="night" aria-current="page">The night</button><button data-v="work">Investigate</button><button data-v="open">Open problem</button></nav>
+ <span class="sp"></span><span class="left">Day 1, about 5 h 10 min of work left</span><button class="ask" id="askb" aria-expanded="false"><i></i>Ask mentor</button></header>
+
+<main class="view on" id="night">
+ <section class="sky"><div><h1>Rasif had 180 pairs. By 20:40 it had sold 300.</h1><p>This is the launch, minute by minute. Seven things went wrong. Open any of them, in any order, and find out why.</p></div>
+ <svg id="chart" viewBox="0 0 900 430" role="group" aria-label="Pairs sold during launch night, with seven failures marked"></svg></section>
+ <aside class="brief" id="brief" aria-live="polite"></aside>
+</main>
+
+<main class="view" id="work">
+ <div class="bar"><h2>20:14, one pair, two buyers</h2><span class="sp"></span><span class="left">Open one space, or two side by side</span><div class="sw" role="group" aria-label="Spaces"><button data-p="learn" aria-pressed="true">Learn</button><button data-p="case" aria-pressed="true">Case</button><button data-p="code" aria-pressed="false">Code</button></div></div>
+ <div class="panes">
+  <section class="pane learn on" id="learn" aria-label="Learn">
+   <div class="lhead"><h3>When two requests touch the same row</h3><p id="cap"></p></div>
+   <svg id="scene" viewBox="0 0 620 270" role="img" aria-label="Two buyers reading one stock number"></svg>
+   <div class="stopq" id="stopq"><h3>Both requests have read 1. What does each of them believe now, and what happens when both write?</h3><div class="clock"><div><i id="bari"></i></div><span id="secs">45 s</span></div><textarea aria-label="Your answer" placeholder="Answer in your own words. Speak or type."></textarea><button class="btn" id="ansb">Send and continue</button></div>
+   <div class="ctl"><button class="btn" id="play">Play</button><div class="seg" id="seg"></div></div>
+  </section>
+  <section class="pane on" id="case" aria-label="Case"><div class="doc"><h3>What happened at 20:14</h3>
+   <p>Size 42 was the last size left. The stock table said one pair. At 20:14:07 two people, Lina and Omar, tapped Buy. <button class="ev">Both saw “Order confirmed” within 80 milliseconds of each other.</button></p>
+   <p>Nobody noticed until morning, when the packing team reached for a box that was not there.</p>
+   <h4>Database log, 20:14:07</h4>
+   <table><tr><th>Time</th><th>Request</th><th>Statement</th></tr><tr><td>.112</td><td>A</td><td><button class="ev">SELECT stock, result 1</button></td></tr><tr><td>.131</td><td>B</td><td><button class="ev">SELECT stock, result 1</button></td></tr><tr><td>.164</td><td>A</td><td>UPDATE stock = 0</td></tr><tr><td>.192</td><td>B</td><td><button class="ev">UPDATE stock = 0</button></td></tr></table>
+   <h4>Staff messages</h4><div class="chat"><b>Hala, packing, 08:52</b>I have two labels for size 42 and zero boxes.</div><div class="chat"><b>Sami, developer, 09:03</b>Impossible. I tested checkout twenty times last week. It never sold more than we had.</div>
+   <h4>What the shop believed</h4><p>Sami’s tests ran one checkout after another. <button class="ev">No test ever ran two at once.</button> The team first blamed the stock import.</p></div></section>
+  <section class="pane code" id="code" aria-label="Code"><div class="tree"><button>checkout</button><button class="f">cart.js</button><button class="f" aria-current="true">reserve.js</button><button class="f">pay.js</button><button>payments</button><button class="f">client.js</button><button class="f">webhook.js</button><button>staff</button><button class="f">orders.js</button><button>shared</button><button class="f">db.js</button><button class="f">queue.js</button><button>tests</button><button class="f">reserve.test.js</button></div>
+   <textarea id="ed" spellcheck="false" aria-label="reserve.js"></textarea><div class="run"><button class="btn" id="runb">Run tests</button><ul id="res"><li>Edit the code, then run it with two buyers at once.</li></ul></div></section>
+ </div>
+ <div class="find"><b>Evidence</b><span id="pins" class="left">Select dashed text in the case to keep it here.</span></div>
+</main>
+
+<main class="view" id="open">
+ <section class="prob"><h1>The shop wants to hold a pair for ten minutes</h1>
+  <p>The owner is tired of angry buyers. She wants a pair to stay yours while you type your card number. There are 180 pairs, about 11,000 requests in the first minute, and the till in the physical shop sells from the same boxes.</p><p>Nobody has solved this for her yet. Choose where you would start, then defend it.</p>
+  <div class="opt"><button aria-pressed="false"><b>Take the pair from stock when the hold starts</b>Give it back if the buyer does not pay.</button><button aria-pressed="false"><b>Keep stock as it is and count holds separately</b>Work out what is free each time someone asks.</button><button aria-pressed="false"><b>Do not hold anything</b>Tell buyers early that a pair is only theirs after paying.</button></div>
+  <h3>Open book</h3><p class="left" style="margin-top:4px">You can open every lesson, the case and the code. They explain the ideas. They do not contain this answer.</p><div class="shelf"><button class="btn q" data-v="work">Lessons</button><button class="btn q" data-v="work">Case</button><button class="btn q" data-v="work">Code</button></div></section>
+ <section class="discuss"><h2>Defend it</h2><div class="msgs" id="msgs" aria-live="polite"><div class="msg">Pick a starting point. Then tell me why you chose it over the other two.</div></div><textarea id="say" aria-label="Your reply" placeholder="Speak or type"></textarea><div><button class="btn" id="sayb">Reply</button></div></section>
+</main>
+</div>
+<aside id="mentor" aria-label="Mentor"><h3>What are you stuck on?</h3><p class="left">I can see what you have open. Ask about an idea, a word, or a line of code.</p><textarea aria-label="Question"></textarea><div><button class="btn" onclick="tm()">Ask</button> <button class="btn q" onclick="tm()">Close</button></div></aside>
+<script>
+const $=q=>document.querySelector(q),$$=q=>[...document.querySelectorAll(q)];
+const go=v=>{$('#askb').style.visibility=v==='open'?'hidden':'';$('#mentor').classList.remove('on');$('#askb').setAttribute('aria-expanded',false);$$('.view').forEach(x=>x.classList.toggle('on',x.id===v));$$('.top nav button').forEach(b=>b.dataset.v===v?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'))};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b)go(b.dataset.v)});
+function tm(){const o=$('#mentor').classList.toggle('on');$('#askb').setAttribute('aria-expanded',o)}$('#askb').onclick=tm;
+const T=[["20:00","Strangers at the gate",0,"","11,000 requests in the first minute. The shop has never had more than 900 visitors in a day."],["20:02","Paid, but refused",1,"half","The payment company says yes. The website tells the buyer no."],["20:05","The site starts to crawl",0,"","Every page needs six seconds. Nothing has crashed."],["20:09","Staff cannot see orders",2,"done","The orders page was instant last month. Tonight it takes nine seconds."],["20:14","One pair, two buyers",1,"half","Lina and Omar both hold a confirmed order for the last size 42."],["20:21","95 JOD, taken twice",0,"","One order, two charges. The bank says both came from Rasif."],["20:33","A refund that came first",0,"","The shop hears about a refund before it hears about the payment."]];
+const X=[62,150,262,384,500,640,800],Y=[350,322,262,205,162,112,66],up=[1,0,1,0,1,1,1];
+let s='<line x1="40" y1="162" x2="880" y2="162" stroke="#e5a83a" stroke-width="2" stroke-dasharray="7 6"/><text x="876" y="184" text-anchor="end" style="fill:#e9b84d">180 pairs in the building</text><path d="M40 360 C100 345 110 340 150 322 S230 285 262 262 340 225 384 205 460 178 500 162" fill="none" stroke="#1a93ac" stroke-width="5"/><path d="M500 162 C550 145 590 130 640 112 S740 84 800 66 860 50 880 46" fill="none" stroke="#e5484d" stroke-width="5"/>';
+T.forEach((t,i)=>{const a=i===0||!up[i]?'start':'end',x=i===0?X[i]-20:up[i]?X[i]+8:X[i]+4,y=i===0?Y[i]-62:up[i]?Y[i]-42:Y[i]+36;s+=`<g class="pt ${t[3]}" tabindex="0" role="button" aria-label="${t[0]}, ${t[1]}" data-i="${i}"><circle class="ring" cx="${X[i]}" cy="${Y[i]}" r="12"/><text class="lab" x="${x}" y="${y}" text-anchor="${a}">${t[1]}</text><text x="${x}" y="${y+18}" text-anchor="${a}">${t[0]}</text></g>`});
+$('#chart').innerHTML=s;
+const pick=i=>{const t=T[i],h=t[3]==='done'?3:t[3]?1:0;$$('.pt').forEach((p,k)=>p.classList.toggle('sel',k===i));$('#brief').innerHTML=`<h2>${t[1]}</h2><p>${t[4]}</p><ul>${['Explain why it happened','Fix it in the code','Defend your fix'].map((x,k)=>`<li><span class="tick ${k<h?'y':''}"></span>${x}</li>`).join('')}</ul><div><button class="btn" data-v="work">${h===3?'Look again':h?'Continue':'Investigate'}</button></div><p>About 50 minutes. You can leave and come back at any time.</p>`};
+$$('.pt').forEach(p=>{const f=()=>pick(+p.dataset.i);p.onclick=f;p.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();f()}}});pick(4);
+let open=['learn','case'];$$('.sw button').forEach(b=>b.onclick=()=>{const p=b.dataset.p;if(open.includes(p)){if(open.length>1)open=open.filter(x=>x!==p)}else open=[...open,p].slice(-2);$$('.sw button').forEach(x=>x.setAttribute('aria-pressed',open.includes(x.dataset.p)));$$('.pane').forEach(x=>x.classList.toggle('on',open.includes(x.id)))});
+const S=[["One number in the database. Two requests that want it. Each request does three things: read, decide, write.",0,0,"1","",""],["Request A reads the number. It sees 1.",1,0,"1","sees 1",""],["Before A writes anything, request B reads too. The database has not changed, so B also sees 1.",1,1,"1","sees 1","sees 1"],["A writes 0 and confirms. Then B writes 0 and confirms. The table looks perfectly healthy.",2,2,"0","confirmed","confirmed"],["This is a race condition: the result depends on who gets there first. The gap between reading and writing is where it lives.",2,2,"0","confirmed","confirmed"]];
+$('#scene').innerHTML=`<rect x="395" y="65" width="170" height="130" rx="16" fill="#e2eef1"/><text x="480" y="92" text-anchor="middle">Stock, size 42</text><text id="n" x="480" y="162" text-anchor="middle" style="font:600 60px var(--d);fill:#004e5f">1</text>`+['A','B'].map((r,i)=>`<g><line x1="60" x2="385" y1="${75+i*110}" y2="${75+i*110}" stroke="#c9d8e1" stroke-width="2"/><g class="mv" id="r${r}"><circle cx="60" cy="${75+i*110}" r="22" fill="${i?'#00b2ff':'#1a93ac'}"/><text x="60" y="${81+i*110}" text-anchor="middle" style="fill:#04222b;font-weight:650">${r}</text></g><text id="t${r}" x="60" y="${120+i*110}" style="font-weight:600"></text></g>`).join('');
+let st=0,timer,cd;$('#seg').innerHTML=S.map((_,i)=>`<button aria-label="Part ${i+1}${i===2?', stops for a question':''}"></button>`).join('');
+function show(i){st=i;const a=S[i],px=[0,300,150];$('#cap').textContent=a[0];$('#n').textContent=a[3];['A','B'].forEach((r,k)=>{$('#r'+r).style.transform=`translateX(${px[a[k+1]]}px)`;$('#t'+r).textContent=a[k+4]});$$('#seg button').forEach((b,k)=>{b.className=(k<=i?'p':k===2?'stop':'')});clearInterval(cd);$('#play').disabled=false;$('#stopq').classList.remove('on')}
+$$('#seg button').forEach((b,i)=>b.onclick=()=>{halt();show(i)});function halt(){clearTimeout(timer);$('#play').textContent='Play'}
+function ask(){halt();$('#stopq').classList.add('on');$('#play').disabled=true;let n=45;const d=()=>{$('#secs').textContent=n+' s';$('#bari').style.width=n/45*100+'%'};d();cd=setInterval(()=>{n--;d();if(n<=0)resume()},1000)}
+function resume(){show(3);run()}
+function run(){$('#play').textContent='Pause';timer=setTimeout(()=>{if(st===2)return ask();if(st>=S.length-1)return halt();show(st+1);run()},2600)}
+$('#play').onclick=()=>{if($('#play').textContent==='Pause')return halt();if(st===S.length-1)show(0);run()};$('#ansb').onclick=resume;show(0);
+$$('.ev').forEach(b=>b.onclick=()=>{b.classList.toggle('pin');const p=$$('.ev.pin');$('#pins').innerHTML=p.length?p.map(x=>`<span class="c">${x.textContent.replace(/\.$/,'')}</span>`).join(' '):'Select dashed text in the case to keep it here.'});
+$('#ed').value=`// called when someone taps Buy
+async function reserve(productId, size) {
+  const row = await db.queryOne(
+    \`SELECT stock FROM sizes
+     WHERE product_id = $1 AND size = $2\`,
+    [productId, size]
+  );
+
+  if (row.stock > 0) {
+    await db.query(
+      \`UPDATE sizes SET stock = $3
+       WHERE product_id = $1 AND size = $2\`,
+      [productId, size, row.stock - 1]
+    );
+    return { ok: true };
+  }
+  return { ok: false, reason: "sold out" };
+}`;
+$('#runb').onclick=()=>{const g=/UPDATE[\s\S]*stock\s*=\s*stock\s*-\s*1[\s\S]*stock\s*>\s*0/i.test($('#ed').value);$('#res').innerHTML=`<li class="ok">sells the last pair to one buyer</li><li class="ok">refuses when stock is zero</li><li class="${g?'ok':'no'}">two buyers at once${g?'':': expected 1 confirmed order, got 2'}</li>`};
+$$('.opt button').forEach(b=>b.onclick=()=>$$('.opt button').forEach(x=>x.setAttribute('aria-pressed',x===b)));
+const R=["Say the buyer closes the laptop after two minutes. Who notices, and when does the pair come back?","You protected the buyer who is typing. What did the person refreshing the page just lose? Is that a price you would explain to the owner?"];let r=0;
+$('#sayb').onclick=()=>{const v=$('#say').value.trim();if(!v)return;const m=(t,c)=>{const d=document.createElement('div');d.className='msg '+c;d.textContent=t;$('#msgs').append(d);d.scrollIntoView({block:'nearest'})};m(v,'me');$('#say').value='';setTimeout(()=>m(R[r++%2],''),700)};
+</script>
+</body>
+</html>
