@@ -5,9 +5,14 @@ For Qais, and for any Claude session that continues this work. Written by Claude
 ## Read this first
 
 - **Day 1 has to be redesigned.** Sami's full requirements are below, in Sami's own words.
-- **Claude's first design was rejected.** Sami said "i dont like it" about the clickable mockup and did not say why yet. Do not build from it. Ask Sami what was wrong first.
+- **Claude's first design was rejected.** Sami said "i dont like it" about the clickable mockup and did not say why. Do not build from it.
+- **Qais decides what was wrong with it.** Claude asked Sami what to change: the look, the flow or the content. Sami answered "let qais answer this". See the open question below.
 - **No product code for the new Day 1 exists.** The app still runs the Day 1 that Qais pushed in `480d345`.
 - **The repository is public and contains the answers.** Make it private before any student sees the project.
+
+## Open question for Qais
+
+Open `design/day1-mockup.html` in a browser and compare it with the requirements below. What is the biggest problem: the look, the way it flows, or the content? Your answer sets the direction for the next design.
 
 ## What Sami wants for Day 1
 
@@ -88,7 +93,7 @@ Points 1 to 4 are Claude's own reading. Sami has not confirmed the reason.
 
 ## What to do next
 
-1. Ask Sami what was wrong with the mockup, and for two or three products or lessons that feel right.
+1. Qais answers the open question above, and names two or three products or lessons that feel right.
 2. Agree on the topics. Claude's proposal, not yet approved: API contracts, database queries, race conditions, retries and idempotency, webhooks, rate limiting, caching and queues.
 3. Write one topic completely before any layout work: the lecture, the case evidence, the code, the timed questions and the open problem. Let Sami try it.
 4. Design the screens around that finished topic, and get Sami's approval.
@@ -155,3 +160,5 @@ In order and in Sami's words. Only a file path on Sami's computer was removed.
 25. On the mockup:
 
 > i dont like it, push all the changes u made to github so qais can continue, and also create me a handoff.md file with everything that happened here, along with all the files that changed, everywhere u went wrong nad why it went wrong, and also whats next to do, along with all my comments
+
+26. When Claude asked what was wrong with the design: "let qais answer this"
