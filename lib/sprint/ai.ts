@@ -23,20 +23,23 @@ function clean<T>(v: T): T {
   return v;
 }
 
-export async function ask<T>(system: string, turns: Turn[], schema: Schema, effort: "low" | "medium" = "low"): Promise<T | null> {
+export async function ask<T>(system: string, turns: Turn[], schema: Schema, effort: "low" | "medium" = "low", early?: (reply: string) => void): Promise<T | null> {
   if (!aiOn()) return null;
   const messages = turns.filter(t => (typeof t.content === "string" ? t.content.trim() : t.content.length));
   while (messages.length && messages[0].role === "assistant") messages.shift();
   const client = new Anthropic({ timeout: 90_000, maxRetries: 1 });
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const res = await client.beta.messages.create({
+      const run = client.beta.messages.stream({
         model: MODEL, max_tokens: 16000, messages,
         system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
         output_config: { effort, format: { type: "json_schema", schema } },
         // a declined request is answered by a fallback model inside the same call
         betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
-      } as unknown as Anthropic.Beta.MessageCreateParamsNonStreaming);
+      } as unknown as Parameters<typeof client.beta.messages.stream>[0]);
+      // early hears the "reply" part of the answer while it is still being written
+      if (early) run.on("text", (_, all) => { const m = /"reply"\s*:\s*"((?:[^"\\]|\\.)*)/.exec(all); if (!m) return; try { early(sanitizeAiText(JSON.parse(`"${m[1]}"`))); } catch { /* cut in the middle of a character */ } });
+      const res = await run.finalMessage();
       if (res.stop_reason !== "end_turn") { console.error("sprint ai stopped:", res.stop_reason); continue; }
       return clean(JSON.parse(res.content.map(b => (b.type === "text" ? b.text : "")).join("")) as T);
     } catch (e) {

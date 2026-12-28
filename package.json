@@ -12,17 +12,21 @@
     "test:rls": "vitest run --config vitest.rls.config.ts",
     "seed": "LOCAL_APP_URL=http://127.0.0.1:3100 LOCAL_SUPABASE_URL=http://127.0.0.1:56321 LOCAL_DB_URL=postgresql://postgres:postgres@127.0.0.1:56322/postgres tsx scripts/dev/seed-vi-console.mts",
     "demo": "node --env-file=.env.local --import tsx scripts/sprint/demo.mts",
-    "voice": "node --env-file=.env.local --conditions=react-server --import tsx scripts/sprint/voice.mts"
+    "voice": "node --env-file=.env.local --conditions=react-server --import tsx scripts/sprint/voice.mts",
+    "voice:local": "node --env-file=.env.local --conditions=react-server --import tsx scripts/sprint/voice-local.mts",
+    "voice:setup": "node --env-file=.env.local --import tsx scripts/sprint/voice-setup.mts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.105.0",
     "@supabase/ssr": "^0.12.0",
     "@supabase/supabase-js": "^2.108.2",
     "clsx": "^2.1.1",
+    "kokoro-js": "^1.2.1",
     "lucide-react": "^1.21.0",
     "next": "16.5.3",
     "react": "19.2.4",
     "react-dom": "19.2.4",
+    "retell-client-js-sdk": "^3.0.5",
     "server-only": "^0.0.1",
     "shadcn": "^4.11.0",
     "tailwind-merge": "^3.6.0",

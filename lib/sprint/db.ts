@@ -18,6 +18,12 @@ create table if not exists sprint.people (
   report jsonb, offer jsonb, created_at timestamptz not null default now());
 alter table sprint.people add column if not exists pad jsonb not null default '[]';
 alter table sprint.people add column if not exists place jsonb;
+alter table sprint.people add column if not exists marks jsonb not null default '[]';
+-- day 2: which file is theirs, the notes the mentor slid over, when they left the meeting, and their clone of the code
+alter table sprint.people add column if not exists track text;
+alter table sprint.people add column if not exists slips jsonb not null default '[]';
+alter table sprint.people add column if not exists left_call timestamptz;
+alter table sprint.people add column if not exists desk jsonb;
 create table if not exists sprint.events (
   id bigserial primary key, person_id uuid not null references sprint.people(id) on delete cascade,
   kind text not null, step text not null default '', data jsonb not null default '{}', at timestamptz not null default now());
@@ -35,6 +41,9 @@ create index if not exists messages_team on sprint.messages (team_id, thread, id
 create table if not exists sprint.facts (
   person_id uuid not null references sprint.people(id) on delete cascade, fact text not null, message_id bigint,
   at timestamptz not null default now(), primary key (person_id, fact));
+alter table sprint.facts add column if not exists via text not null default 'asked'; -- asked, or mentor when it came from the mentor's page
+-- the team's code. rev goes up with every write, so two people never overwrite each other
+create table if not exists sprint.repos (team_id uuid primary key references sprint.teams(id) on delete cascade, doc jsonb not null, night jsonb, rev int not null default 1);
 -- small details the client made up while talking. Shared by every student so the story never splits.
 create table if not exists sprint.canon (id bigserial primary key, detail text not null, at timestamptz not null default now());
 create table if not exists sprint.designs (
@@ -42,6 +51,12 @@ create table if not exists sprint.designs (
   submitted_at timestamptz, updated_at timestamptz not null default now());
 alter table sprint.designs add column if not exists draft jsonb;
 alter table sprint.designs add column if not exists draft_of text;
+-- one row for each live talk. joined turns true when the sound really started, secs when it is over
+create table if not exists sprint.calls (
+  id text primary key, person_id uuid not null references sprint.people(id) on delete cascade, team_id uuid not null, author text not null,
+  kind text not null, step text not null default '', meta jsonb not null default '{}', joined boolean not null default false, secs int, started_at timestamptz not null default now());
+create index if not exists calls_person on sprint.calls (person_id, kind);
+create unique index if not exists one_live_turn on sprint.messages ((meta->>'item')) where meta ? 'item';
 create table if not exists sprint.solutions (
   team_id uuid primary key references sprint.teams(id) on delete cascade, doc jsonb not null, version int not null default 1,
   approvals uuid[] not null default '{}', ideas jsonb not null default '[]', scribed_to bigint not null default 0,

@@ -6,6 +6,7 @@ import { one, q } from "./db";
 import { loadPerson, metricsFor } from "./metrics";
 import { FACTS } from "./story";
 import { Say, writeReport } from "./student";
+import { teamCode } from "./team";
 import type { Design, Idea } from "./types";
 
 type In = Record<string, unknown>;
@@ -48,7 +49,7 @@ export async function adminTeam(id: string) {
   ]);
   if (!t) throw new Say("No such team.");
   return {
-    ...t, people, canon: canon.map(c => c.detail),
+    ...t, people, code: (await one("select 1 from sprint.repos where team_id=$1", [id])) ? await teamCode(id) : null, canon: canon.map(c => c.detail),
     messages: msgs.map(m => ({ id: m.id as number, personId: m.person_id as string | null, role: m.role as string, author: m.author as string, text: m.body as string, replyTo: m.reply_to as number | null, meta: m.meta as Record<string, unknown>, at: +m.at })),
     solution: s ? { doc: s.doc, version: s.version, ideas: s.ideas, approvals: s.approvals, sentAt: s.sent_at ? +s.sent_at : null, clientReply: s.client_reply } : null,
     revisions: revs.map(r => ({ version: r.version as number, by: people.find(p => p.id === r.person_id)?.name ?? "Scribe", summary: r.summary as string, at: +r.at })),

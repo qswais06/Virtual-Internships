@@ -67,3 +67,6 @@ video/
 # internal planning notes: kept on this machine, not published
 /docs/
 /DESIGN.md
+
+# the free voice model, fetched with npm run voice:local
+/.voice-model/

@@ -5,7 +5,8 @@ import { INCIDENT, TASKS, type Task } from "@/lib/sprint/content";
 import type { Report, StudentState } from "@/lib/sprint/types";
 import { Corner, stepDone, type Props as All } from "./mentor";
 import { runTests, type Result } from "./runner";
-import { Editor, Results } from "./Tasks";
+import { Editor } from "./Editor";
+import { Results } from "./Tasks";
 
 type Props = Omit<All, "extras">;
 
@@ -22,7 +23,7 @@ export default function Day3({ s, act, busy, extras }: All) {
     {at === "incident" && <Incident s={s} act={act} busy={busy} />}
     {at === "message" && <Tell s={s} act={act} busy={busy} />}
     {stepDone(s, at) && <div><button className="btn" onClick={() => setAt(STEPS[STEPS.findIndex(x => x.id === at) + 1].id)}>Continue <ArrowRight aria-hidden /></button></div>}
-  </div></main><Corner key={at} s={s} act={act} busy={busy} extras={extras} step={at} opener={stepDone(s, at) ? undefined : extras.openers[at]} /></>;
+  </div></main><Corner key={at} s={s} act={act} step={at} opener={stepDone(s, at) ? undefined : extras.openers[at]} /></>;
 }
 function Coding({ task, s, act, busy }: Props & { task: Task }) {
   const done = s.answers.find(a => a.step === task.id), key = `lx-${s.me.id}-${task.id}`;

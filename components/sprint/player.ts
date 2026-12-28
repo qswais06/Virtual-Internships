@@ -60,6 +60,8 @@ export function usePlayer(beats: Beat[], on: { ask: (beat: number) => void; end:
   const now = useCallback(() => ({ beat: r.current.beat, t: r.current.t, at: (starts[r.current.beat] ?? 0) + r.current.t }), [starts]);
   // sound switched on or off in the middle of a sentence
   useEffect(() => { if (r.current.playing) sound(); }, [on.quiet, sound]);
-  useEffect(() => { const c = r.current; c.beat = 0; c.t = 0; c.asked = -1; const t = setTimeout(() => setBeat(c.beat), 0); return () => { clearTimeout(t); c.playing = false; cancelAnimationFrame(raf.current); hush(); }; }, [beats, hush]);
+  // other sentences begin at the start. The same ones keep their place, also when React starts twice.
+  const had = useRef(beats);
+  useEffect(() => { const c = r.current; let t: ReturnType<typeof setTimeout> | undefined; if (had.current !== beats) { had.current = beats; c.beat = 0; c.t = 0; c.asked = -1; t = setTimeout(() => setBeat(c.beat), 0); } return () => { clearTimeout(t); c.playing = false; cancelAnimationFrame(raf.current); hush(); }; }, [beats, hush]);
   return useMemo(() => ({ beat, playing, blocked, speed, starts, total, play, pause: stop, seek, goto, setSpeed, subscribe, mouth, now }), [beat, playing, blocked, speed, starts, total, play, stop, seek, goto, setSpeed, subscribe, mouth, now]);
 }

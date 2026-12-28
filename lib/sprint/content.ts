@@ -3,7 +3,8 @@ import type { CaseId, LabConfig } from "./types";
 // What students see. Anything that would give an answer away lives in story.ts, on the server.
 
 export const SHOP = "Rasif";
-export const QUESTION_LIMIT = 18;
+export const QUESTION_LIMIT = 18; // only when they type to the owner without the live call
+export const CALL_SECONDS = 12 * 60; // talking time with the owner. Pausing stops the clock.
 
 export type Case = {
   id: CaseId; tag: string; title: string; story: string; file: string;
@@ -149,28 +150,20 @@ async function reserve(productId, size) {
     deeper: "The new code waits longer after each failure and adds a small random amount. Picture 500 buyers whose payments fail in the same second. Why does that wait matter?",
   },
 ];
-// A reply is spoken in parts, so the first words are heard quickly.
-export function spoken(text: string): string[] {
-  const out: string[] = [];
-  for (const s of text.replace(/\s+/g, " ").trim().match(/[^.!?]+(?:[.!?]+["')]*|$)\s*/g) ?? []) {
-    if (out.length > 1 && out[out.length - 1].length + s.length < 240) out[out.length - 1] += s; else out.push(s);
-  }
-  return out.map(s => s.trim()).filter(Boolean);
-}
 export const caseById = (id: string) => CASES.find(c => c.id === id);
 
 // The six chapters of Day 1. Students can do them, and everything inside them, in any order.
 export const CHAPTERS = [
-  { id: "road", name: "What happens when you tap Buy", short: "The road", steps: ["road.quiz", "road.why"] },
-  { id: "slow", name: "Asking the database well", short: "The slow page", steps: ["slow.spot", "slow.quiz", "slow.try", "slow.why", "slow.code", "slow.deeper"] },
-  { id: "lastpair", name: "Two buyers, one pair", short: "The last pair", steps: ["lastpair.spot", "lastpair.quiz", "lastpair.try", "lastpair.why", "lastpair.deeper"] },
-  { id: "twice", name: "Paying exactly once", short: "Paid twice", steps: ["twice.spot", "twice.quiz", "twice.try", "twice.why", "twice.code", "twice.deeper"] },
-  { id: "lab", name: "The gate", short: "The gate", steps: ["lab.tune", "lab.defend"] },
-  { id: "line", name: "When everyone comes at once", short: "The rush", steps: ["line.try", "line.why", "line.code"] },
+  { id: "road", name: "What happens when you tap Buy", short: "The road", goal: "By the end you can follow one order from the phone to the database and back, say where it can get stuck, and measure it.", steps: ["road.quiz", "road.why", "road.code"] },
+  { id: "slow", name: "Asking the database well", short: "The slow page", goal: "By the end you can see why a page gets slower every month, and write one that stays fast.", steps: ["slow.spot", "slow.quiz", "slow.try", "slow.why", "slow.code", "slow.deeper"] },
+  { id: "lastpair", name: "Two buyers, one pair", short: "The last pair", goal: "By the end you can spot the moment where two buyers get the same pair, and write the code that closes it.", steps: ["lastpair.spot", "lastpair.quiz", "lastpair.try", "lastpair.why", "lastpair.code", "lastpair.deeper"] },
+  { id: "twice", name: "Paying exactly once", short: "Paid twice", goal: "By the end you can write a payment that tries again and never charges anybody twice.", steps: ["twice.spot", "twice.quiz", "twice.try", "twice.why", "twice.code", "twice.deeper"] },
+  { id: "lab", name: "The gate", short: "The gate", goal: "By the end you can decide who gets in and how often, say who pays the price for that choice, and write a simple gate.", steps: ["lab.tune", "lab.defend", "lab.code"] },
+  { id: "line", name: "When everyone comes at once", short: "The rush", goal: "By the end you can keep a small shop calm while everybody arrives at once, with a copy and a line that you wrote yourself.", steps: ["line.try", "line.why", "line.cache", "line.code"] },
 ] as const;
 export const DAY1_STEPS: readonly string[] = [...CHAPTERS.flatMap(c => c.steps as readonly string[]), "wrap"];
 export const MORE_ASK: Record<string, string> = {
-  "road.why": "A buyer taps Buy and watches a circle spin for nine seconds. Pick one of the waits in this file and tell the story of how it could cause that. How would you find out if you are right?",
+  "road.why": "This is the code that runs when somebody taps Buy. One buyer watched a circle spin for nine seconds. Pick one line that says await and tell the story of how it could cause that. How would you find out if you are right?",
   "line.why": "Rasif is quiet all month and then has five crazy minutes. A friend tells the owner: just rent ten servers. What do you ask before you say yes, and which tool would you try first?",
 };
 export const ROAD_QUIZ_ASK = { ask: "The server crashes right after the payment, before the answer goes back to the phone. What is true now?", options: ["Nothing happened, the buyer can try again", "The buyer has paid and does not know it", "The payment cancels itself", "The database undoes everything"] };
@@ -205,50 +198,130 @@ export function runLab(c: LabConfig) {
 }
 export const labGood = (r: { buyersBlocked: number; botsThrough: number }) => r.buyersBlocked <= 2 && r.botsThrough <= 30;
 
-// ── Small pieces of code to write on Day 1. Same runner as Day 3, as many tries as you like.
+// ── Small pieces of code to write on Day 1, in small steps with the mentor (the steps are in coding.ts).
+// A test with step checks that one step, and holds when the later steps are not written yet. The tests
+// without step come at the end and have no mercy. A beginner reads what must() says, so it tells in
+// plain words what happened. yes: one sentence when the step works.
 export const DRILLS: Task[] = [
-  { id: "slow.code", title: "Put the items back with their orders", story: "One trip brought the orders. A second trip brought all their items in one flat list. Now give every order its own items.",
-    rules: ["Every order gets an items list, also when it is empty", "An item belongs to the order whose id equals its order_id", "Go through the items once, not once for each order"],
-    starter: `function attachItems(orders, items) {
+  { id: "road.code", title: "Find the slow stop", story: "An order took nine seconds, and there are three suspects. Do not guess. Let every stop do its work, look at the clock before and after, and say which one was the slowest.",
+    rules: ["steps is a list. Every step in it has a name, and run() does the work", "run() takes time, so wait for it with await", "now() gives the time in milliseconds", "Give back the name of the slowest one"],
+    starter: `// steps: a list of { name, run }. now() gives the time in milliseconds.
+// Give back the name of the slowest step.
+async function slowest(steps, now) {
 
 }`,
     tests: [
-      { name: "gives each order its own items", body: `const o=[{id:1},{id:2}]; attachItems(o,[{order_id:2,n:"a"},{order_id:1,n:"b"},{order_id:2,n:"c"}]); eq(o.map(x=>x.items.map(i=>i.n).join("")),["b","ac"]);` },
-      { name: "an order without items gets an empty list", body: `const o=[{id:1}]; attachItems(o,[]); eq(o[0].items,[]);` },
-      { name: "stays fast with 20,000 orders", edge: true, body: `const o=[],t=[]; for(let i=0;i<20000;i++){o.push({id:i});t.push({order_id:i});} const a=Date.now(); attachItems(o,t); if(Date.now()-a>250) throw new Error("too slow: does it look through all items for every order?"); eq(o[19999].items.length,1);` },
+      { name: "Every stop does its work, one after another", step: 0, yes: "They run one by one, the way a real order travels.", body: `const seen=[], step=name=>({name,run:async()=>{seen.push(name+" starts"); await aMoment(); seen.push(name+" is done");}}); let t=0; await slowest([step("reserve"),step("createOrder"),step("pay")],()=>++t); must(seen.length>0,"No stop has done anything yet. Go through the list, and call run() for every step."); const early=seen.length<6; await aMoment(); await aMoment(); const ran=seen.filter(x=>/starts$/.test(x)).length; must(ran===3,"There are 3 stops, and "+ran+" of them did something."); must(!early&&seen[1]==="reserve is done"&&seen[3]==="createOrder is done","Your code did not wait. "+(seen[1]==="reserve is done"?"It":"createOrder started, and reserve was not done yet. It")+" needs await in front of run().");` },
+      { name: "Looks at the clock before and after every stop", step: 1, yes: "Now you measure, and you do not have to guess.", body: `const log=[], step=name=>({name,run:async()=>{log.push("go"); await aMoment(); log.push("done");}}); let t=0; await slowest([step("reserve"),step("createOrder"),step("pay")],()=>{log.push("look"); return ++t;}); const all=log.join(" "); must(log.includes("look"),"Nobody has looked at the clock yet. now() gives you the time."); must(!/(^|done )go/.test(all),"A stop started, and nobody looked at the clock just before that."); must(!/done( go|$)/.test(all),"A stop was done, and nobody looked at the clock after that.");` },
+      { name: "Gives back the name of the slowest", step: 2, yes: "One name, and it comes from a clock. That is where you look first.", body: `let t=0; const step=(name,ms)=>({name,run:async()=>{await null; t+=ms;}}), r=await slowest([step("reserve",40),step("createOrder",900),step("pay",300)],()=>t); must(r!==undefined,"Your function gave back nothing. Is there a return after the loop?"); must(r==="createOrder","This time createOrder was the slowest, with 900 milliseconds. You gave back "+inWords(r)+".");` },
+      { name: "Finds it wherever it stands, also when it is close", edge: true, body: `for(const [times,want] of [[[500,20,30],"stop 1"],[[20,30,500],"stop 3"],[[99,100,99],"stop 2"],[[5,9,7,3,12,11,2,8],"stop 5"]]){ let t=1800000000000; const r=await slowest(times.map((ms,i)=>({name:"stop "+(i+1),run:async()=>{await null; t+=ms;}})),()=>t); must(r===want,"The stops took "+times.join(", ")+" milliseconds. The slowest is "+want+", and you gave back "+inWords(r)+"."); }` },
     ] },
-  { id: "twice.code", title: "Charge once, whatever happens", story: "charge() moves money every time it is called. store remembers things between calls. Make payOnce safe to repeat.",
-    rules: ["store.get(key) gives what was saved, or undefined", "store.set(key, value) saves it", "The same order always gives back the same receipt"],
-    starter: `function payOnce(store, order, charge) {
-  return charge(order.total);
-}`,
-    tests: [
-      { name: "charges the first time", body: `let n=0; const s=new Map(); eq(payOnce(s,{id:7,total:95},t=>{n++;return {paid:t}}),{paid:95}); eq(n,1);` },
-      { name: "the second call does not charge again", body: `let n=0; const s=new Map(),c=t=>{n++;return {paid:t,n}}; payOnce(s,{id:7,total:95},c); eq(payOnce(s,{id:7,total:95},c),{paid:95,n:1}); eq(n,1);` },
-      { name: "two different orders are two charges", body: `let n=0; const s=new Map(),c=()=>{n++;return n}; payOnce(s,{id:1,total:95},c); payOnce(s,{id:2,total:95},c); eq(n,2);` },
-      { name: "a charge that failed can be tried again", edge: true, body: `let n=0; const s=new Map(),c=()=>{n++; if(n===1) throw new Error("down"); return "ok"}; try{payOnce(s,{id:1,total:95},c)}catch(e){} eq(payOnce(s,{id:1,total:95},c),"ok");` },
-    ] },
-  { id: "line.code", title: "Who leaves the line, and when", story: "Orders arrive together and leave at a steady speed. Tell every order in which second it is sent, starting from second 0.",
-    rules: ["waiting is a list of order ids, first come first served", "At most perSecond orders leave in one second", "Give back an object from order id to second"],
-    starter: `function plan(waiting, perSecond) {
-  const when = {};
+  { id: "slow.code", title: "The slow page", story: "Staff want to see the newest orders, each one with its items. The old page went back to the database for every order. Yours needs two questions, however many orders there are.",
+    rules: ["The table orders has the columns id, created_at and total", "The table order_items has the columns order_id and name", "created_at is a time in milliseconds. A bigger number is newer", "Give back a list: the 50 newest orders before that time, newest first, and each one has a list called items"],
+    starter: `// The table orders has the columns id, created_at and total.
+// The table order_items has the columns order_id and name.
+async function listOrders(db, before) {
 
-  return when;
 }`,
     tests: [
-      { name: "the first ones leave at second 0", body: `eq(plan(["a","b"],2),{a:0,b:0});` },
-      { name: "the next ones wait a second", body: `eq(plan(["a","b","c","d","e"],2),{a:0,b:0,c:1,d:1,e:2});` },
-      { name: "nobody waiting, nothing to send", edge: true, body: `eq(plan([],5),{});` },
-      { name: "the same order in the line twice is sent once", edge: true, body: `eq(plan(["a","a","b"],1),{a:0,b:1});` },
+      { name: "The orders before that time, newest first", step: 0, yes: "The list is there, and the database did the sorting.", body: `const db=createDb({orders:[{id:1,created_at:100,total:95},{id:2,created_at:300,total:95},{id:3,created_at:200,total:95},{id:4,created_at:400,total:95}],order_items:[]}), list=await listOrders(db,400); must(Array.isArray(list),"Your function gave back "+inWords(list)+". It should give back the list of orders."); const ids=list.map(o=>o.id).join(", "); must(!list.some(o=>o.id===4),"Order 4 was made at exactly that time, and not before it. It should not be in the list."); must(ids==="2, 3, 1","The newest order is number 2, then 3, then 1. You gave back "+(ids||"an empty list")+".");` },
+      { name: "Only fifty orders make the trip", step: 1, yes: "The shop can grow now, and the page stays the same.", body: `const db=createDb({orders:Array.from({length:120},(_,i)=>({id:i+1,created_at:i+1,total:95})),order_items:[]}), list=await listOrders(db,1000); must(Array.isArray(list),"Your function gave back "+inWords(list)+". It should give back the list of orders."); must(db.biggest<=50,"The screen has room for 50 orders, and the database sent "+db.biggest+". Let the database stop at 50."); must(list.length===50&&list[0].id===120,"There are 120 orders. The list should have the 50 newest, and it has "+list.length+", starting with order "+(list[0]&&list[0].id)+".");` },
+      { name: "One more question brings all the items", step: 2, yes: "Two trips. It would be two trips for five thousand orders too.", body: `const db=createDb({orders:[{id:1,created_at:1,total:95},{id:2,created_at:2,total:95},{id:3,created_at:3,total:190}],order_items:[{order_id:1,name:"size 42"},{order_id:3,name:"size 40"},{order_id:9,name:"size 41"},{order_id:3,name:"size 43"}]}), ask=db.query; let came=0; db.query=async function(q){const r=await ask.apply(db,arguments); if(/order_items/i.test(q)) came+=r.length; return r;}; await listOrders(db,1000); await aMoment(); must(db.asked>1,"The database was asked for the orders. Nobody asked for the items yet."); must(db.asked===2,"There are 3 orders, and your code asked the database "+db.asked+" times. Two is enough: once for the orders, and once for all the items."); must(came===3,"These 3 orders have 3 items together. The second question brought "+came+"."+(came?"":" Did the whole list of ids go in as one value, with its own brackets?"));` },
+      { name: "Every order has its own items", step: 3, yes: "That is the whole page.", body: `const db=createDb({orders:[{id:1,created_at:1,total:95},{id:2,created_at:2,total:95},{id:3,created_at:3,total:190}],order_items:[{order_id:1,name:"size 42"},{order_id:3,name:"size 40"},{order_id:3,name:"size 43"}]}), list=await listOrders(db,1000), of={}; must(Array.isArray(list)&&list.length===3,"The list of orders got lost. Your function gave back "+inWords(list)+"."); list.forEach(o=>{of[o.id]=o.items;}); must(Array.isArray(of[1])&&Array.isArray(of[3]),"Order 1 should have a list called items. What it has there now is "+inWords(of[1])+"."); must(Array.isArray(of[2])&&of[2].length===0,"Order 2 has no items. It still needs a list, an empty one, and it has "+inWords(of[2])+"."); must(of[1].length===1&&of[3].length===2,"Order 1 has 1 item and order 3 has 2. You gave them "+of[1].length+" and "+of[3].length+"."); must(of[1][0].name==="size 42","Order 1 got an item of somebody else: "+inWords(of[1][0])+".");` },
+      { name: "Five thousand orders, and still two questions", edge: true, body: `const orders=[],order_items=[]; for(let i=1;i<=5000;i++){orders.push({id:i,created_at:i,total:95});order_items.push({order_id:i,name:"a"+i},{order_id:i,name:"b"+i});} const db=createDb({orders,order_items}), list=await listOrders(db,4001); must(db.asked===2,"The shop has 5,000 orders, and your page asked the database "+db.asked+" times. It should be 2."); must(list.length===50&&list[0].id===4000&&list[49].id===3951,"The page should start with order 4000 and end with order 3951. Yours has "+list.length+" orders, from "+(list[0]&&list[0].id)+" to "+(list.at(-1)&&list.at(-1).id)+"."); must(list.every(o=>o.items&&o.items.length===2&&o.items.every(i=>i.order_id===o.id)),"Every order has 2 items here, and some orders got something else.");` },
+    ] },
+  { id: "lastpair.code", title: "The last pair", story: "Somebody taps Buy. Take one pair of their size out of the stock, and tell them if they got it. Two people can ask in the same moment.",
+    rules: ["The table is called sizes, with the columns size and stock", "Give back true when the buyer gets a pair, and false when it is sold out", "The stock never goes below zero"],
+    starter: `// The table sizes has two columns: size and stock.
+// Give back true when the buyer gets a pair, false when it is sold out.
+async function reserve(db, size) {
+
+}`,
+    tests: [
+      { name: "One pair less in the stock", step: 0, yes: "One pair less, and your code never had to know the number.", body: `const db=createDb({sizes:[{size:42,stock:5},{size:43,stock:3}]},aMoment); await reserve(db,43); const [a,b]=db.tables.sizes; must(db.asked>0,"Nobody has asked the database anything yet. Write a db.query inside the function."); if(b.stock===3){await aMoment(); await aMoment(); await aMoment(); must(b.stock===3,"The database did it, but your function was finished before that. Put await in front of db.query, so it waits for the answer.");} must(a.stock===5,"The buyer wanted size 43, and size 42 changed too. The question has to use the size that comes in."); must(b.stock===2,"There were 3 pairs of size 43. Now the database says "+b.stock+". It should say 2.");` },
+      { name: "An empty box stays empty", step: 1, yes: "Nobody can take a pair that is not there. The check and the change are one step now.", body: `const db=createDb({sizes:[{size:42,stock:0}]}); await reserve(db,42); await aMoment(); const n=db.tables.sizes[0].stock; must(n===0,"There were 0 pairs in the box, and now the database says "+n+". That pair does not exist, so nothing should change.");` },
+      { name: "The database says what it changed", step: 2, yes: "Now the database tells you what it did. You only have to read it.", body: `const db=createDb({sizes:[{size:42,stock:3}]}), ask=db.query; let got=[]; db.query=async function(){const r=await ask.apply(db,arguments); got=got.concat(r); return r;}; await reserve(db,42); await aMoment(); must(got.length>0,"A pair was taken, and the database sent back an empty list. One word at the end of the question makes it tell you what it changed.");` },
+      { name: "Yes when they get a pair, no when it is sold out", step: 3, yes: "The buyer gets a clear answer, and it is true.", body: `const db=createDb({sizes:[{size:42,stock:1}]}), a=await reserve(db,42), b=await reserve(db,42); must(a!==undefined,"Your function gave back nothing, so the buyer is still waiting. Is there a return?"); must(a===true,"There was one pair, and the answer was "+inWords(a)+". It should be true."); must(b===false,"The box was empty, and the answer was "+inWords(b)+". It should be false.");` },
+      { name: "Fifty people want the last pair, one gets it", edge: true, body: `const db=createDb({sizes:[{size:42,stock:1}]}), all=await Promise.all(Array.from({length:50},()=>reserve(db,42))), yes=all.filter(x=>x===true).length, n=db.tables.sizes[0].stock; must(yes===1,"There was one pair, and "+yes+" people were told that they got it."); must(n===0,"There was one pair. After fifty people the database says "+n+". It should say 0.");` },
+    ] },
+  { id: "twice.code", title: "Paid twice", story: "Take the money for one order. Sometimes the payment company does not answer, and then you try again. The buyer still pays once.",
+    rules: ["order has an id and a total", "bank.charge({ amount, key }) gives back a receipt. When nobody answers, it throws an error", "Try three times at most", "Give back the receipt, or null when it did not work"],
+    starter: `// order has an id and a total.
+// bank.charge({ amount }) takes the money and gives back a receipt.
+async function pay(bank, order) {
+
+}`,
+    tests: [
+      { name: "The money arrives, and the receipt comes back", step: 0, yes: "The good case works. Most payments go like this.", body: `const bank=createBank(), r=await pay(bank,{id:7,total:95}); await aMoment(); must(bank.calls>0,"Nobody has asked the payment company yet. Call bank.charge inside the function."); must(bank.taken===95,"The order costs 95, and the payment company took "+bank.taken+"."); must(r!==undefined,"The money moved, but your function gave back nothing. Is there a return?"); must(r&&r.paid===95,"Your function gave back "+inWords(r)+". It should be the receipt that came from the payment company.");` },
+      { name: "The same order is the same payment", step: 1, yes: "The payment company knows the order now. This is the line that protects the buyer.", body: `const bank=createBank(); await pay(bank,{id:7,total:95}); await pay(bank,{id:7,total:95}); must(bank.taken===95,"The buyer tapped twice for one order, and paid "+bank.taken+". It should be 95. The payment company cannot see yet that both are the same order."); await pay(bank,{id:8,total:40}); must(bank.taken===135,"Order 8 is a new order for 40, and nobody paid for it. Two orders need two different keys.");` },
+      { name: "Silence does not break the page", step: 2, yes: "When nobody answers, your code carries on.", body: `const bank=createBank(()=>"down"); try{await pay(bank,{id:7,total:95});}catch(e){must(false,"The payment company did not answer, and your function stopped with this error: "+e.message+" Is the charge inside try, with await in front of it?");} must(bank.calls>0,"The payment company was not asked at all.");` },
+      { name: "Asks again, three times at most", step: 3, yes: "A short silence is no problem any more, and you do not ask forever.", body: `let bank=createBank(["down","ok"]); const r=await pay(bank,{id:7,total:95}); must(bank.calls>1,"The first try got no answer, and your function did not try again."); must(r&&r.paid===95,"The second try worked, and your function gave back "+inWords(r)+" and not the receipt."); bank=createBank(()=>"down"); await pay(bank,{id:7,total:95}); must(bank.calls===3,"Nobody answers tonight, and your function asked "+bank.calls+" times. It should stop after 3.");` },
+      { name: "Says honestly that it did not work", step: 4, yes: "No receipt, and no false promise either.", body: `const bank=createBank(()=>"down"), r=await pay(bank,{id:7,total:95}); must(r===null,"Three tries, and no answer. Your function gave back "+inWords(r)+". It should give back null, so everybody knows that there is no receipt.");` },
+      { name: "Fifty buyers tap twice, every first answer gets lost, everybody pays once", edge: true, body: `const tries={}, bank=createBank((n,ask)=>{tries[ask.key]=(tries[ask.key]||0)+1; return tries[ask.key]===1?"lost":"ok";}), jobs=[]; for(let i=0;i<50;i++) jobs.push(pay(bank,{id:i,total:95}),pay(bank,{id:i,total:95})); const all=await Promise.all(jobs), none=all.filter(r=>!r||r.paid!==95).length; must(bank.taken===50*95,"Fifty orders cost 4750 together, and the payment company took "+bank.taken+"."); must(none===0,none+" times a buyer paid and got no receipt.");` },
+    ] },
+  { id: "lab.code", title: "The gate", story: "Before anybody may buy, the shop asks the gate: may this account try again? Count the tries of every account, and say no when it is too much.",
+    rules: ["limit is how many tries one account has", "windowMs is how long a count lasts, in milliseconds. After that it starts again", "now is the time in milliseconds. It comes in, so you never need a real clock", "allow gives back true or false"],
+    starter: `// limit: how many tries one account has.
+// windowMs: in how many milliseconds.
+function createGate({ limit, windowMs }) {
+
+  return {
+    // May this account try? Answer true or false.
+    // now is the time in milliseconds.
+    allow(account, now) {
+
+    },
+  };
+}`,
+    tests: [
+      { name: "Lets you try up to the limit, then says no", step: 0, yes: "The gate remembers, and it can say no.", body: `const g=createGate({limit:2,windowMs:1000}), a=[g.allow("a",0),g.allow("a",10),g.allow("a",20)]; must(a[0]!==undefined,"The gate gave back nothing. It has to answer true or false, so allow needs a return."); must(a[0]===true&&a[1]===true,"The limit is 2, so the first two tries are fine. The gate said "+inWords(a[0])+" and "+inWords(a[1])+"."); must(a[2]===false,"The limit is 2, and the third try got in too. Does the gate still know about the first two?");` },
+      { name: "A busy account does not lock out the others", step: 1, yes: "Everybody is counted alone. A script can only use up its own tries.", body: `const g=createGate({limit:1,windowMs:1000}); g.allow("a",0); const b=g.allow("b",1), a=g.allow("a",2); must(b===true,"Account a used its one try. Then account b came for the first time, and the gate said "+inWords(b)+"."); must(a===false,"Account a came back for a second try and got in. The limit is 1.");` },
+      { name: "Opens again when the time is over", step: 2, yes: "Nobody is locked out forever.", body: `const g=createGate({limit:1,windowMs:1000}); g.allow("a",0); const soon=g.allow("a",500), late=g.allow("a",1600), next=g.allow("a",1610); must(soon===false,"Only half of the time had passed, and the gate was open again."); must(late===true,"The time was over, and the account is still locked out. It would never get in again."); must(next===false,"Once the time was over, the limit did not hold any more. Did you write down when the new count started?");` },
+      { name: "A script tries 3,000 times, and real people still get in", edge: true, body: `const g=createGate({limit:5,windowMs:10000}), T=1800000000000; let script=0, sorry=0; for(let i=0;i<3000;i++){ if(g.allow("script",T+i)===true) script++; for(let k=0;k<3;k++) if(g.allow("buyer "+i,T+i)!==true) sorry++; } must(script===5,"The script got in "+script+" times. The limit is 5."); must(sorry===0,"Real people tried only three times each, and the gate refused them "+sorry+" times.");` },
+      { name: "Two gates do not share their memory", edge: true, body: `const g=createGate({limit:1,windowMs:1000}), h=createGate({limit:1,windowMs:1000}); g.allow("a",0); must(h.allow("a",1)===true,"There are two gates. Somebody used the first one, and the second one said no. What a gate remembers has to stand inside createGate.");` },
+    ] },
+  { id: "line.cache", title: "The number on the wall", story: "On launch night thousands of people look at the same number: how many pairs are left. Ask the database once, and give everybody the copy.",
+    rules: ["The table is called sizes, with the columns size and stock", "keepMs is how long a copy may be used, in milliseconds", "now is the time in milliseconds", "Every size has its own number"],
+    starter: `// The table sizes has two columns: size and stock.
+// keepMs: for how many milliseconds we may give out the same answer.
+function createPages(db, keepMs) {
+
+  return {
+    // How many pairs of this size are left?
+    // now is the time in milliseconds.
+    async left(size, now) {
+
+    },
+  };
+}`,
+    tests: [
+      { name: "Shows how many pairs are left", step: 0, yes: "The number is right. Now make it cheap.", body: `const db=createDb({sizes:[{size:42,stock:3},{size:43,stock:8}]}), p=createPages(db,1000), a=await p.left(42,0), b=await p.left(43,0); must(a!==undefined,"left gave back nothing. The page would be empty where the number should be. Is there a return?"); must(!Array.isArray(a)&&(a===null||typeof a!=="object"),"left gave back "+inWords(a)+". The page needs only the number in it."); must(a===3&&b===8,"There are 3 pairs of size 42 and 8 of size 43. The page shows "+inWords(a)+" and "+inWords(b)+".");` },
+      { name: "A hundred people look, one question", step: 1, yes: "One person waited, and ninety nine got the copy.", body: `const db=createDb({sizes:[{size:42,stock:3},{size:43,stock:8}]}), p=createPages(db,1000); let last; for(let i=0;i<100;i++) last=await p.left(42,i); must(db.asked===1,"A hundred people looked at size 42, and the database was asked "+db.asked+" times. Once is enough."); must(last===3,"The first person saw 3 pairs, and the last one saw "+inWords(last)+"."); const b=await p.left(43,100); must(b===8,"Then somebody looked at size 43. There are 8, and the page shows "+inWords(b)+". Every size needs its own copy.");` },
+      { name: "A copy that is too old is thrown away", step: 2, yes: "The number on the page is never older than you allow.", body: `const db=createDb({sizes:[{size:42,stock:3}]}), p=createPages(db,1000); await p.left(42,0); db.tables.sizes[0].stock=1; const young=await p.left(42,900), old=await p.left(42,1100), next=await p.left(42,1200); must(old===1,"Two pairs were sold, the copy was older than keepMs, and people still saw "+inWords(old)+". There was 1 pair left."); must(young===3,"The copy was still young enough, and it was not used. Does it know when it was made?"); must(next===1&&db.asked===2,"After the new question there should be a new copy. The database was asked "+db.asked+" times, and twice was enough.");` },
+      { name: "Sold out is an answer too", edge: true, body: `const db=createDb({sizes:[{size:42,stock:0}]}), p=createPages(db,1000), a=await p.left(42,0), b=await p.left(42,1); must(a===0&&b===0,"There are 0 pairs left, and the page shows "+inWords(a)+" and then "+inWords(b)+"."); must(db.asked===1,"There are 0 pairs left. Two people looked, and the database was asked "+db.asked+" times. A copy that says 0 is a copy like any other.");` },
+      { name: "Ten thousand looks while shoes are sold", edge: true, body: `const db=createDb({sizes:[{size:42,stock:600}]}), p=createPages(db,1000), T=1800000000000, was=[]; for(let i=0;i<10000;i++){ if(i%20===0) db.tables.sizes[0].stock--; was.push(db.tables.sizes[0].stock); const n=await p.left(42,T+i); must(n<=was[Math.max(0,i-1000)],"Somebody saw "+inWords(n)+" pairs, and that number was more than a second old. keepMs was 1000."); } must(db.asked<=11,"Ten thousand people looked during ten seconds, and the database was asked "+db.asked+" times. About ten is enough.");` },
+    ] },
+  { id: "line.code", title: "Who leaves the line, and when", story: "After the rush, the payments stand in a line. Say after how many milliseconds each of them may leave.",
+    rules: ["place 0 is the first in the line, then 1, 2, 3 and so on", "perSecond is how many may leave in one second", "Give back a number of milliseconds. 1000 of them are one second"],
+    starter: `// place: 0 is first in the line, then 1, 2, 3 ...
+// perSecond: how many may leave in one second.
+// After how many milliseconds may this one leave?
+function payAt(place, perSecond) {
+
+}`,
+    tests: [
+      { name: "One each second", step: 0, yes: "Everybody knows when it is their turn.", body: `const a=[0,1,3].map(p=>payAt(p,1)); must(a[0]!==undefined,"payAt gave back nothing. Is there a return?"); must(a[0]===0,"Place 0 is first in the line, so it leaves right away. You said after "+inWords(a[0])+" milliseconds."); must(a[1]===1000&&a[2]===3000,"When one may leave each second, place 1 leaves after 1000 milliseconds, and place 3 after 3000. You said "+inWords(a[1])+" and "+inWords(a[2])+".");` },
+      { name: "Four each second", step: 1, yes: "As fast as they allow, and not faster.", body: `const at=Array.from({length:40},(_,i)=>payAt(i,4)); must(at[39]<=10000,"Four may leave each second, so forty payments need less than ten seconds. Your last one leaves after "+at[39]/1000+" seconds."); for(let i=4;i<40;i++) must(at[i]-at[i-4]>999.9,"The payments at places "+(i-4)+" to "+i+" all leave within one second. That is five, and only four are allowed.");` },
+      { name: "A thousand payments, and nobody is refused", edge: true, body: `for(const most of [3,7,25]){ const at=Array.from({length:1000},(_,i)=>payAt(i,most)); must(at.every(t=>typeof t==="number"&&t>=0&&t<1e9),"payAt has to give back a number of milliseconds for every place."); for(let i=most;i<1000;i++) must(at[i]-at[i-most]>999.9,"With "+most+" each second, too many leave within one second. The payments at places "+(i-most)+" to "+i+" are too close together."); must(at[999]<=1000000/most,"With "+most+" each second, the last of a thousand payments waits "+Math.round(at[999]/1000)+" seconds. That is longer than it has to."); }` },
     ] },
 ];
 
 // ── Day 3
-export type Task = { id: string; title: string; story: string; rules: string[]; starter: string; tests: { name: string; edge?: boolean; body: string }[] };
+export type Task = { id: string; title: string; story: string; rules: string[]; starter: string; tests: { name: string; edge?: boolean; step?: number; yes?: string; body: string }[] }; // step: which small step of the lesson it checks. yes: what the student reads when it works
 export const TASKS: Task[] = [
   {
     id: "limiter", title: "Build the gate",
-    story: "On Day 1 you chose the limits. Now write the code that enforces them.",
+    story: "The simple gate from Day 1 throws all its counts away at the same moment, and a bot can use that to try twice as often. Write one that is exact at every moment.",
     rules: ["At most limit requests per key in any stretch of windowMs milliseconds", "Each key is counted on its own", "allow returns true or false", "now is the time in milliseconds, so you never need a real clock"],
     starter: `function createLimiter({ limit, windowMs }) {
   // keep whatever you need here
@@ -299,7 +372,27 @@ export const TEST_HELPERS = `
 function eq(a,b){const x=JSON.stringify(a),y=JSON.stringify(b);if(x!==y)throw new Error("expected "+y+", got "+x);}
 function make(){return{orders:{o1:{status:"new",total:95,paid:0,sku:"p42"}},stock:{p42:5}};}
 function ev(id,type){return{id:id,orderId:"o1",type:type,amount:95};}
+function must(ok,text){if(!ok)throw new Error(text);}
+function inWords(x){return x===undefined?"nothing":JSON.stringify(x);}
+function aMoment(){return new Promise(function(r){setTimeout(r,2);});}
 `;
+// What the browser says about broken code, in words that help a beginner. Anything else stays as it is.
+const PLAIN: [RegExp, (m: RegExpExecArray) => string][] = [
+  [/^(\S+) is not defined$/, m => `The code uses the name ${m[1]}, and nothing has that name here. Check the spelling, and where it was made. A name that is made inside curly brackets is only known inside them.`],
+  [/^Cannot read propert\S+ of (?:undefined|null) \(reading '(.+?)'\)/, m => `The code asks for ${/^\d+$/.test(m[1]) ? `number ${m[1]} of a list` : `.${m[1]}`}, and there is nothing in front of it yet. Often an await is missing one line before.`],
+  [/^(.+?) is not a function/, m => `The code calls ${m[1]}, and that is not a function. Check the spelling. If there should be a list in front of the dot, look for a missing await.`],
+  [/^(.+?) is not iterable/, m => `The loop goes through ${m[1]}, and that is not a list. Is an await missing?`],
+  [/^Assignment to constant variable/, () => "The code changes something that was made with const. Things that change are made with let."],
+  [/^Cannot access '(.+?)' before initialization/, m => `The code uses ${m[1]} before the line that makes it.`],
+  [/cannot read this yet: await is only valid/, () => "The computer cannot read this yet. await only works inside a function that has async in front of it."],
+  [/cannot read this yet: Identifier '(.+?)' has already been declared/, m => `The computer cannot read this yet. Two things are called ${m[1]} in the same place. If you want to change the first one, leave out const or let.`],
+  [/cannot read this yet: Unexpected end of input/, () => "The computer cannot read this yet. The code ends too early, so a closing bracket is missing somewhere."],
+  [/cannot read this yet: missing \) after argument list/, () => "The computer cannot read this yet. A round bracket is open and never closed, or a comma is missing inside it."],
+  [/cannot read this yet: Invalid or unexpected token/, () => "The computer cannot read this yet. A text in quotes has to end on the same line, so look for a missing quote."],
+  [/cannot read this yet: Unexpected token '[)}\]]'/, () => "The computer cannot read this yet. Count your brackets: every { needs a }, and every ( needs a ). One is missing, or there is one too many."],
+  [/cannot read this yet: Unexpected (?:identifier|token|string|number)(?: '(.+?)')?/, m => `The computer cannot read this yet. Something is wrong just before ${m[1] ? m[1] : "a text or a number"}. Often it is a missing comma, quote or bracket, or one too many.`],
+];
+export function plain(error: string): string { for (const [re, say] of PLAIN) { const m = re.exec(error); if (m) return say(m); } return error; }
 
 // The incident. Panels are what the student can open; the cause is in story.ts.
 export const INCIDENT = {

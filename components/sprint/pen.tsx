@@ -1,6 +1,6 @@
 "use client";
 import { memo, useEffect, useId, useImperativeHandle, useRef, type Ref } from "react";
-import type { Beat, Design, Ink, PartKind, Shape, Sketch, Stroke } from "@/lib/sprint/types";
+import type { Beat, Fig, Ink, Shape, Sketch, SketchMap, Stroke } from "@/lib/sprint/types";
 
 // One pen for everything drawn in the internship. A drawing is a list of strokes with a start and
 // a length in seconds, so any moment of it can be shown: play, pause, jump back, jump ahead.
@@ -21,15 +21,15 @@ function side(a: Pt, b: Pt, r: () => number, wob = 1) {
   const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l, ny = (b[0] - a[0]) / l, k = Math.min(7, l * 0.022) * wob, u = r() * 2 * k, v = r() * 2 * k;
   return `C${f(a[0] + (b[0] - a[0]) * 0.33 + nx * u)} ${f(a[1] + (b[1] - a[1]) * 0.33 + ny * u)} ${f(a[0] + (b[0] - a[0]) * 0.67 + nx * v)} ${f(a[1] + (b[1] - a[1]) * 0.67 + ny * v)} ${f(b[0])} ${f(b[1])}`;
 }
-function rect(x: number, y: number, w: number, h: number, seed: string) {
+export function rect(x: number, y: number, w: number, h: number, seed: string) {
   const r = rnd(seed), c = 10, L = x - w / 2, R = x + w / 2, T = y - h / 2, B = y + h / 2;
   return `M${f(L + c)} ${f(T + r() * 3)}${side([L + c, T], [R - c, T], r)}Q${R} ${T} ${f(R + r() * 3)} ${f(T + c)}${side([R, T + c], [R, B - c], r)}Q${R} ${B} ${f(R - c)} ${f(B + r() * 3)}${side([R - c, B], [L + c, B], r)}Q${L} ${B} ${f(L + r() * 3)} ${f(B - c)}${side([L, B - c], [L, T + c], r)}Q${L} ${f(T - 2)} ${f(L + c + 7)} ${f(T - 2)}`;
 }
-const oval = (x: number, y: number, a: number, b: number, seed: string, turn = 1.08) => { const r = rnd(seed), pts: string[] = [], n = 22; for (let i = 0; i <= n * turn; i++) { const an = -2.2 + (i / n) * Math.PI * 2, g = 1 + r() * 0.035 + (i / n) * 0.02; pts.push(`${f(x + Math.cos(an) * a * g)} ${f(y + Math.sin(an) * b * g)}`); } return `M${pts.join("L")}`; };
+export const oval = (x: number, y: number, a: number, b: number, seed: string, turn = 1.08) => { const r = rnd(seed), pts: string[] = [], n = 22; for (let i = 0; i <= n * turn; i++) { const an = -2.2 + (i / n) * Math.PI * 2, g = 1 + r() * 0.035 + (i / n) * 0.02; pts.push(`${f(x + Math.cos(an) * a * g)} ${f(y + Math.sin(an) * b * g)}`); } return `M${pts.join("L")}`; };
 export const hand = (pts: Stroke) => pts.length < 3 ? `M${pts.map(q => q.map(f).join(" ")).join("L")}` : `M${pts[0].map(f).join(" ")}` + pts.slice(1, -1).map((q, i) => `Q${f(q[0])} ${f(q[1])} ${f((q[0] + pts[i + 2][0]) / 2)} ${f((q[1] + pts[i + 2][1]) / 2)}`).join("");
 
 type Spot = { x: number; y: number; w: number; h: number; round?: boolean };
-const edge = (s: Spot, tx: number, ty: number, gap = 9): Pt => { const dx = tx - s.x, dy = ty - s.y, l = Math.hypot(dx, dy) || 1, k = s.round ? s.w / 2 / l : Math.min(s.w / 2 / Math.abs(dx || 1e-6), s.h / 2 / Math.abs(dy || 1e-6)); return [s.x + dx * k + (dx / l) * gap, s.y + dy * k + (dy / l) * gap]; };
+export const edge = (s: Spot, tx: number, ty: number, gap = 9): Pt => { const dx = tx - s.x, dy = ty - s.y, l = Math.hypot(dx, dy) || 1, k = s.round ? s.w / 2 / l : Math.min(s.w / 2 / Math.abs(dx || 1e-6), s.h / 2 / Math.abs(dy || 1e-6)); return [s.x + dx * k + (dx / l) * gap, s.y + dy * k + (dy / l) * gap]; };
 
 // Shapes with a start second become strokes. "from" is when the beat begins on this board.
 export function strokes(list: { from: number; draw: (Shape & { at: number; d: number })[] }[]): S[] {
@@ -62,7 +62,7 @@ export function strokes(list: { from: number; draw: (Shape & { at: number; d: nu
       // several arrows between the same two things start a little apart
       const p = edge(bend ? { ...a, y: a.y } : a, ...c), e = edge(b, ...c), ang = Math.atan2(e[1] - c[1], e[0] - c[0]), H = 15, q = (o: number): Pt => [e[0] - Math.cos(ang + o) * H, e[1] - Math.sin(ang + o) * H];
       out.push({ k: "path", p: `M${p.map(f).join(" ")}Q${c.map(f).join(" ")} ${e.map(f).join(" ")}`, w: 3, t, d: d * 0.75, ink, dash: s.dash }, { k: "path", p: `M${q(0.5).map(f).join(" ")}L${e.map(f).join(" ")}L${q(-0.5).map(f).join(" ")}`, w: 3, t: t + d * 0.75, d: d * 0.25, ink });
-      if (s.t) label((p[0] + 2 * c[0] + e[0]) / 4 + (Math.abs(nx) > 0.6 ? 18 * Math.sign(nx || 1) : 0), (p[1] + 2 * c[1] + e[1]) / 4 - 11, s.t, 22, t + d * 0.5, ink);
+      if (s.t) label((p[0] + 2 * c[0] + e[0]) / 4 + (Math.abs(nx) > 0.6 ? 18 * Math.sign(nx || 1) : 0), (p[1] + 2 * c[1] + e[1]) / 4 - 11, s.t, s.size ?? 22, t + d * 0.5, ink);
     } else if (s.k === "line") {
       const r = rnd(seed); out.push({ k: "path", p: `M${s.pts[0].join(" ")}${s.pts.slice(1).map((q, i) => side(s.pts[i], q, r)).join("")}`, w: 3.4, t, d, ink, dash: s.dash });
     } else if (s.k === "ring" || s.k === "cross" || s.k === "tick") {
@@ -143,21 +143,31 @@ export function AutoDrawn({ list, h, label, still, children, after }: { list: S[
   return <Drawn list={list} h={h} label={label} api={api}>{children}</Drawn>;
 }
 const step = (draw: Shape[]) => { let t = 0.1; return strokes([{ from: 0, draw: draw.map(s => { const d = s.d ?? 0.6, r = { ...s, at: t, d }; t += d * 0.8; return r; }) }]); };
-// The small picture the mentor draws while answering a question.
-export const drawSketch = ({ boxes, arrows }: Sketch) => { const n = boxes.length, gap = 960 / n, w = Math.min(210, gap - 80); return step(boxes.flatMap((t, i): Shape[] => [{ k: "box", id: `b${i}`, x: gap * i + gap / 2, y: 300, w, h: 130, t, ink: i === 0 ? "teal" : "ink" }, ...(i ? [{ k: "arrow" as const, a: `b${i - 1}`, b: `b${i}`, t: arrows[i - 1], bend: 40 }] : [])])); };
-
-// A student's or a team's design, in the same hand.
-const COLS: PartKind[] = ["people", "guard", "app", "data", "outside"], TINT: Record<PartKind, Ink> = { people: "ink", guard: "amber", app: "teal", data: "ink", outside: "red" };
-export function drawDesign(doc: Design) {
-  const cols = COLS.filter(k => doc.parts.some(p => p.kind === k)), most = Math.max(1, ...cols.map(k => doc.parts.filter(p => p.kind === k).length)), H = Math.max(330, most * 128 + 40), cw = 960 / Math.max(1, cols.length), W = Math.min(168, cw - 46);
-  const spots: Record<string, Spot> = {}, parts: Shape[] = [];
-  cols.forEach((k, c) => { const ps = doc.parts.filter(p => p.kind === k); ps.forEach((p, r) => { const o = { x: cw * c + cw / 2, y: (H * (r + 0.5)) / ps.length, w: W, h: 84 }; spots[p.id] = o; parts.push(p.kind === "data" && !/queue|line/i.test(p.name) ? { k: "db", id: p.id, ...o, h: 104, t: p.name, ink: TINT[k], d: 0.6 } : { k: "box", id: p.id, ...o, t: p.name, ink: TINT[k], d: 0.6 }); }); });
-  const links = doc.links.map((l): Shape => { const back = doc.links.some(m => m.from === l.to && m.to === l.from), a = spots[l.from], b = spots[l.to], len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
-    // an arrow that would run through another part goes around it
-    const hits = Object.entries(spots).some(([id, s]) => { if (id === l.from || id === l.to) return false; const u = ((s.x - a.x) * (b.x - a.x) + (s.y - a.y) * (b.y - a.y)) / (len * len); return u > 0.1 && u < 0.9 && Math.abs((s.x - a.x) * (b.y - a.y) - (s.y - a.y) * (b.x - a.x)) / len < s.h / 2; });
-    return { k: "arrow", a: l.from, b: l.to, t: "", bend: hits ? 80 : back ? 16 : Math.abs(spots[l.from].x - spots[l.to].x) < 5 ? 0 : 6, d: 0.35, ink: "soft" }; });
-  const list = step([...parts, ...links]), end = Math.max(1, ...list.map(x => x.t + x.d)), k = Math.min(1, 3.2 / end);
-  return { list: list.map(x => ({ ...x, t: x.t * k, d: x.d * k })), h: H, spots };
+export const drawFig = (f: Fig) => step(f.draw);
+// What the mentor draws while talking: a small picture, or one or two rows, for example what you described and what
+// really happens. Each row is a line of boxes with what moves between them.
+const TONE: Record<string, Ink> = { plain: "ink", good: "green", bad: "red" };
+function drawMap(m: SketchMap): { list: S[]; h: number } {
+  const cols = [...new Set(m.items.map(x => x.col))].sort((a, b) => a - b).map(c => m.items.filter(x => x.col === c)), most = Math.max(...cols.map(c => c.length)), H = Math.max(230, most * 136), cw = 960 / cols.length, W = Math.min(180, cw - 120);
+  const at: Record<string, { x: number; y: number }> = {}, shapes = cols.flatMap((c, i) => c.map((x, k): Shape => { const o = { x: cw * i + cw / 2, y: (H * (k + 0.5)) / c.length }; at[x.id] = o; const ink = TONE[x.tone]; return x.kind === "person" ? { k: "person", id: x.id, x: o.x, y: o.y - 14, t: x.name, ink } : x.kind === "store" ? { k: "db", id: x.id, ...o, w: W, h: 116, t: x.name, ink } : { k: "box", id: x.id, ...o, w: W, h: 84, t: x.name, ink }; }));
+  const pair = (l: SketchMap["links"][number]) => m.links.filter(o => (o.from === l.from && o.to === l.to) || (o.from === l.to && o.to === l.from));
+  const links = m.links.map((l): Shape => ({ k: "arrow", a: l.from, b: l.to, t: l.label, size: Math.max(16, Math.min(22, (cw - W - 24) / (l.label.length * 0.54 || 1))), ink: TONE[l.tone], d: 0.5, bend: pair(l).length > 1 ? (pair(l).indexOf(l) % 2 && l.from === pair(l)[0].from ? 26 : -26) : at[l.from].x === at[l.to].x ? -30 : 0 }));
+  return { h: H + (m.note ? 62 : 10), list: step([...shapes, ...links, ...(m.note ? [{ k: "text" as const, x: 480, y: H + 38, t: m.note, size: 27, ink: "amber" as const }] : [])]) };
+}
+export function drawSketch({ rows, map }: Sketch): { list: S[]; h: number } {
+  if (map) return drawMap(map);
+  const T = 290, h = Math.max(300, rows.length * T);
+  return { h, list: step(rows.flatMap((r, k): Shape[] => {
+    const y = k * T + (rows.length === 1 ? 160 : 165), n = r.boxes.length, gap = 960 / n, w = Math.min(190, gap - 74), ink: Ink = r.mark === "wrong" ? "red" : r.mark === "right" ? "green" : "ink", id = (i: number) => `r${k}b${i}`, W = r.title ? width(r.title, 27) : 0;
+    return [
+      ...(r.title ? [{ k: "text" as const, id: `t${k}`, x: 480, y: y - 112, t: r.title, size: 27, ink }] : []),
+      ...(r.title && r.mark === "wrong" ? [{ k: "line" as const, pts: [[480 + W / 2 + 14, y - 132], [480 + W / 2 + 34, y - 110]] as [number, number][], ink, d: 0.2 }, { k: "line" as const, pts: [[480 + W / 2 + 35, y - 133], [480 + W / 2 + 13, y - 109]] as [number, number][], ink, d: 0.2 }] : r.title && r.mark === "right" ? [{ k: "line" as const, pts: [[480 + W / 2 + 12, y - 121], [480 + W / 2 + 21, y - 110], [480 + W / 2 + 40, y - 136]] as [number, number][], ink, d: 0.4 }] : []),
+      ...r.boxes.flatMap((t, i): Shape[] => [
+        ...(i ? [{ k: "arrow" as const, a: id(i - 1), b: id(i), ink, d: 0.4 }, ...(r.arrows[i - 1] ? [{ k: "text" as const, x: gap * i, y: y - 58, t: r.arrows[i - 1], size: Math.min(21, 21 * Math.min(1, (gap - 10) / width(r.arrows[i - 1], 21))), ink }] : [])] : []),
+        { k: "box", id: id(i), x: gap * i + gap / 2, y, w, h: 88, t, ink }]).sort((a, b) => Number(a.k !== "box") - Number(b.k !== "box")),
+      ...(r.note ? [{ k: "text" as const, x: 480, y: y + 92, t: r.note, size: 25, ink: "amber" as const }] : []),
+    ];
+  })) };
 }
 
 // A picture of what is on the board, with the student's own lines, for the mentor to look at.

@@ -1,6 +1,6 @@
 # Handoff: Sami's session, December 26 and 27, 2026
 
-> **Update, December 27, 2026:** Day 1 and Day 2 were rebuilt after this was written. `Host.tsx` and `Board.tsx` are gone. See AGENTS.md for where things live now. The working rules below still apply.
+> **Update, December 28, 2026:** Day 1 and Day 2 were rebuilt after this was written. Read [STATUS.md](STATUS.md) for the current version, the decisions and what is open. The open question for Qais is closed. The list of what Sami wants and the working rules below still apply.
 
 For Qais, and for any Claude session that continues this work. Written by Claude at the end of Sami's session.
 

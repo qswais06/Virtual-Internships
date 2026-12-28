@@ -5,10 +5,13 @@ import { CHAPTERS, DAY1_STEPS, DRILLS, INCIDENT, LAB, MORE_ASK, ROAD_QUIZ_ASK, T
 import type { Metrics } from "@/lib/sprint/metrics";
 import type { Idea, Msg, Trial } from "@/lib/sprint/types";
 import { Mark } from "./Brand";
-import { Doc, Face, hue, initials } from "./bits";
+import { Board as Whiteboard } from "./Board";
+import { Face, hue, initials } from "./bits";
 import { ReportBody } from "./Day3";
 import { taskName } from "./Tasks";
+import { NightView } from "./Code";
 import { VERDICT } from "./Trials";
+import { trackOf, TRACKS, type Night } from "@/lib/sprint/build";
 import "./sprint.css";
 
 type Call = (type: string, input?: object) => Promise<boolean>;
@@ -85,15 +88,22 @@ function PersonPage({ id, s, tick, call, go }: { id: string; s: AdminState; tick
     <div className="cols"><div className="stack">
       {tab === "over" && <Overview d={d} m={d.metrics} call={call} />}
       {tab === "d1" && <DayOne d={d} />}
-      {tab === "d2" && <><section className="card stack"><h2>What they got out of the owner</h2><p>{d.metrics.detail.requirements}</p><ul>{d.allFacts.map(f => { const hit = d.facts.find(x => x.fact === f.id), q = hit && of("client").find(m => m.id === hit.message_id); return <li key={f.id} style={{ padding: "8px 0", borderTop: "1px solid var(--border)" }}><span className={`tag ${hit ? "good" : ""}`}>{hit ? "Found" : "Missed"}</span> {f.name}{q && <><br /><span className="soft small">Asked at {clock(q.at)}: {q.text}</span></>}</li>; })}</ul></section>
-        <section className="card"><details><summary>The whole call</summary>{of("client").map(m => <Bubble key={m.id} m={m} />)}</details>{d.pad.length > 0 && <details><summary>Their notebook</summary><ul>{d.pad.map((n, i) => <li key={i} style={{ paddingTop: 6 }}><b>{n.topic}.</b> {n.text}{n.q === 0 && <span className="soft small"> (from the opening, or written by hand)</span>}</li>)}</ul></details>}{d.notes && <><p style={{ marginTop: 12 }}><b>What they think is going on</b></p><blockquote>{d.notes}</blockquote></>}</section>
+      {tab === "d2" && <><section className="card stack"><h2>What they got out of the owner</h2><p>{d.metrics.detail.requirements}</p><ul>{d.allFacts.map(f => { const hit = d.facts.find(x => x.fact === f.id), given = hit?.via === "mentor", q = hit && !given && of("client").find(m => m.id === hit.message_id); return <li key={f.id} style={{ padding: "8px 0", borderTop: "1px solid var(--border)" }}><span className={`tag ${given ? "sun" : hit ? "good" : ""}`}>{given ? "The mentor filled it in" : hit ? "Found" : "Missed"}</span> {f.name}{q && <><br /><span className="soft small">Asked at {clock(q.at)}: {q.text}</span></>}</li>; })}</ul></section>
+        <Slid d={d} /><Kept d={d} />
+        <section className="card"><details><summary>The whole call</summary>{of("client").map(m => <Bubble key={m.id} m={m} />)}</details>{d.pad.length > 0 && <details><summary>Their notebook</summary><ul>{d.pad.map((n, i) => <li key={i} style={{ paddingTop: 6 }}>{n.topic && <b>{n.topic}. </b>}{n.head ? <b>{n.text}</b> : n.text}{n.help && <span className="soft small"> (finished with help)</span>}</li>)}</ul></details>}{d.notes && <><p style={{ marginTop: 12 }}><b>What they think is going on</b></p><blockquote>{d.notes}</blockquote></>}</section>
         <section className="card stack"><h2>How they shaped their solution</h2><p>{d.metrics.detail.thinking}</p><div className="row">{Object.entries(d.metrics.kinds).map(([k, n]) => <span key={k} className={`tag ${k === "delegate" ? "hot" : k === "edge_case" ? "good" : ""}`}>{KIND[k]}: {n}</span>)}</div>{of("builder").map(m => <Bubble key={m.id} m={m} tag={m.role === "student" && <span className={`tag ${m.meta.kind === "delegate" ? "hot" : ""}`}>{KIND[String(m.meta.kind)]}</span>} />)}</section>
-        <Tested d={d} />{d.design && <section className="card stack"><h2>Their own design</h2>{d.designWhy && <blockquote>{d.designWhy}</blockquote>}<Doc doc={d.design} /></section>}</>}
+        <Tested d={d} />{d.design && <section className="card stack"><h2>Their own design</h2>{d.designWhy && <blockquote>{d.designWhy}</blockquote>}<Whiteboard doc={d.design} /></section>}<TheirPart d={d} /></>}
       {tab === "d3" && <DayThree d={d} />}
       {tab === "log" && <Everything d={d} />}
     </div>
     <aside className="stack"><StepIn d={d} call={call} /><FastTrack d={d} call={call} /><Note d={d} call={call} /></aside></div>
   </>;
+}
+const GOT = { caught: ["Written down", "good"], wrong: ["Written down wrong", "hot"], missed: ["Not in their notes", ""] } as const;
+// Attention to detail: what the owner told them, next to what they wrote.
+function Kept({ d }: { d: AdminPerson }) {
+  const k = d.answers.find(a => a.step === "notes")?.data as { facts: { id: string; name: string; got: keyof typeof GOT; words: string }[]; helped: number; lines: number } | undefined; if (!k) return null;
+  return <section className="card stack"><h2>What they wrote down</h2><p className="soft">They took their own notes, {k.lines} lines. {k.helped ? `${k.helped} of them ${k.helped === 1 ? "was" : "were"} finished with help.` : "They did not ask for help with any of them."}</p><ul>{k.facts.map(f => <li key={f.id} style={{ padding: "8px 0", borderTop: "1px solid var(--border)" }}><span className={`tag ${GOT[f.got][1]}`}>{GOT[f.got][0]}</span> {f.name}{f.words && <><br /><span className="soft small">In their words: {f.words}</span></>}</li>)}</ul></section>;
 }
 function Overview({ d, m, call }: { d: AdminPerson; m: Metrics; call: Call }) {
   const [busy, setBusy] = useState(false);
@@ -102,18 +112,31 @@ function Overview({ d, m, call }: { d: AdminPerson; m: Metrics; call: Call }) {
 }
 const Lv = ({ n }: { n: number | null }) => n === null ? null : <span className={`tag ${n >= 2 ? "good" : "hot"}`}>{LEVEL[n]}</span>;
 const Open = ({ d, step, ask }: { d: AdminPerson; step: string; ask: string }) => <>{d.answers.filter(a => a.step === step).map(a => <div key={a.attempt} className="stack" style={{ gap: 6 }}><div className="row small"><b>{a.attempt === 1 ? ask : a.attempt === 2 ? "After the mentor pushed back" : "After a second push"}</b><Lv n={a.level} /><span className="soft">{took(a.seconds)}</span></div><blockquote>{String(a.data.text)}</blockquote><p className="soft small">{a.note}</p></div>)}</>;
+// the code they wrote in small steps, and how much help they took
+const Wrote = ({ d, ch }: { d: AdminPerson; ch: string }) => <>{DRILLS.filter(x => x.id.startsWith(`${ch}.`)).map(x => { const a = d.answers.find(y => y.step === x.id), w = a?.data as { code?: string; shown?: number; alone?: boolean } | undefined; return a && w?.code ? <details key={x.id}><summary>{x.title}: {a.note}</summary><p className="soft small" style={{ paddingTop: 8 }}>{w.alone ? "Written without the small steps." : w.shown ? `Asked to see ${w.shown} ${w.shown === 1 ? "line" : "lines"} before writing.` : "Never asked to see a line."}</p><pre>{w.code}</pre></details> : null; })}</>;
 function DayOne({ d }: { d: AdminPerson }) {
   const get = (s: string) => d.answers.filter(a => a.step === s), lab = get("lab.tune")[0]?.data as { perAccount: number; perAddress: number; shared: boolean; buyersBlocked: number; botsThrough: number; tries: number } | undefined;
-  return <>{CHAPTERS.filter(c => c.id !== "lab").map(c => { const spot = get(`${c.id}.spot`)[0]?.data as { found: { name: string; shown?: boolean }[]; misses: number; firstHit?: number } | undefined, quiz = get(`${c.id}.quiz`)[0], kase = caseById(c.id), drill = DRILLS.find(x => x.id === `${c.id}.code`), code = get(`${c.id}.code`)[0], left = c.steps.filter(x => !d.answers.some(a => a.step === x && a.data.done));
+  return <>{d.marks.length > 0 && <section className="card stack"><h2>What they marked on the pages</h2><p className="soft">Their own highlights and notes, {d.marks.filter(m => m.note).length} with a note. The mentor never writes these for them.</p><ul>{d.marks.map(m => <li key={m.id} style={{ padding: "8px 0", borderTop: "1px solid var(--border)" }}><span className="soft small">{CHAPTERS.find(c => c.id === m.ch)?.short}{m.msg ? ", kept an answer of the mentor here" : ""}</span><br /><span style={{ background: "#ffe6d8" }}>{m.text}</span>{m.note && <p style={{ paddingTop: 4, whiteSpace: "pre-wrap" }}>{m.note}</p>}</li>)}</ul></section>}{CHAPTERS.filter(c => c.id !== "lab").map(c => { const spot = get(`${c.id}.spot`)[0]?.data as { found: { name: string; shown?: boolean }[]; misses: number; firstHit?: number } | undefined, quiz = get(`${c.id}.quiz`)[0], kase = caseById(c.id), left = c.steps.filter(x => !d.answers.some(a => a.step === x && a.data.done));
     const talk = d.messages.filter(m => m.thread === "mentor" && String(m.meta.step).startsWith(`${c.id}.`) && m.meta.free);
     return <section key={c.id} className="card stack"><h2>{c.name}</h2>
     {left.length > 0 && <p className="soft">{left.length === c.steps.length ? "No exercise finished yet" : `Not finished: ${left.map(x => taskName(x).toLowerCase()).join(", ")}`}</p>}
     {spot && <p>{spot.firstHit !== undefined ? `First problem found after ${took(spot.firstHit)}.` : "Did not find one alone."} Wrong guesses: {spot.misses}.<br /><span className="soft">{spot.found.map(f => `${f.name}${f.shown ? " (shown by the mentor)" : ""}`).join(". ")}</span></p>}
     {quiz && <p><span className={`tag ${quiz.data.right ? "good" : "hot"}`}>Prediction</span> {(kase?.quiz ?? ROAD_QUIZ_ASK).options[Number(quiz.data.pick)]}. {quiz.note}</p>}
     <Open d={d} step={`${c.id}.why`} ask={kase?.why ?? MORE_ASK[`${c.id}.why`]} />{kase && <Open d={d} step={`${c.id}.deeper`} ask={kase.deeper} />}
-    {drill && code && <details><summary>{drill.title}: {code.note}</summary><pre>{String(code.data.code)}</pre></details>}
+    <Wrote d={d} ch={c.id} />
     {talk.length > 0 && <details><summary>What they and the mentor said on this page ({talk.length})</summary>{talk.map(m => <Bubble key={m.id} m={m} tag={m.meta.sel ? <span className="tag">About: {String(m.meta.sel).slice(0, 60)}</span> : m.meta.drew ? <span className="tag">With a drawing</span> : undefined} />)}</details>}</section>; })}
-    <section className="card stack"><h2>{LAB.title}</h2>{lab ? <><p>{lab.perAccount || "No"} a minute for one account, {lab.perAddress || "no limit"} for one address, {lab.shared ? "one shared count" : "each server counts alone"}. Blocked {lab.buyersBlocked}% of buyers and let {lab.botsThrough}% of bots in, after {lab.tries} runs.</p><Open d={d} step="lab.defend" ask={LAB.defend} /></> : <p className="soft">Not started</p>}</section></>;
+    <section className="card stack"><h2>{LAB.title}</h2>{lab ? <><p>{lab.perAccount || "No"} a minute for one account, {lab.perAddress || "no limit"} for one address, {lab.shared ? "one shared count" : "each server counts alone"}. Blocked {lab.buyersBlocked}% of buyers and let {lab.botsThrough}% of bots in, after {lab.tries} runs.</p><Open d={d} step="lab.defend" ask={LAB.defend} /></> : <p className="soft">Not started</p>}<Wrote d={d} ch="lab" /></section></>;
+}
+const SLID = { nudge: "To help", deeper: "To go further", well: "Praise" } as const;
+function Slid({ d }: { d: AdminPerson }) {
+  if (!d.slips.length) return null;
+  return <section className="card stack"><h2>Notes the mentor slid over</h2><p className="soft">These are hints for a student who is stuck, and harder questions for one who does well.</p><ul>{d.slips.map(x => <li key={x.id} style={{ padding: "7px 0", borderTop: "1px solid var(--border)" }}><span className={`tag ${x.kind === "nudge" ? "sun" : "good"}`}>{SLID[x.kind]}</span> {x.text} <span className="soft small">{clock(x.at)}</span></li>)}</ul></section>;
+}
+function TheirPart({ d }: { d: AdminPerson }) {
+  const t = trackOf(d.track), b = d.answers.find(a => a.step === "build")?.data as { file: string; code: string; passed: string[]; total: number; tries: number; extra: boolean; done: boolean } | undefined, git = d.events.filter(e => e.kind === "git"); if (!t) return null;
+  return <section className="card stack"><h2>Their part of the solution</h2><p><b>{t.name}</b>, in {t.file}. {t.job} {d.code ? d.code.merged.includes(t.id) ? <span className="tag good">In main</span> : <span className="tag sun">Not in main yet</span> : null}</p>
+    {b ? <><p>{b.done ? "All of the tests that matter pass" : `${b.passed.filter(x => t.tests.some(y => y.name === x && !y.extra)).length} of ${b.total} tests pass`}, after {b.tries} {b.tries === 1 ? "run" : "runs"}.{b.extra ? " They also did the extra step." : ""}</p><details><summary>Their code when they tested it</summary><pre>{b.code}</pre></details><p className="soft small">Tests run in the student&apos;s browser. Read the code before you trust the number.</p></> : <p className="soft">They have not tested their file yet.</p>}
+    {git.length > 0 && <details><summary>What they typed into git, {git.length} commands</summary><ul>{git.map((e, i) => <li key={i} style={{ paddingTop: 6 }}><code>{String(e.data.line)}</code>{e.data.ok === false && <span className="soft small"> (git said no)</span>}</li>)}</ul></details>}</section>;
 }
 function Tested({ d }: { d: AdminPerson }) {
   const t = d.events.filter(e => e.kind === "trial"); if (!t.length) return null;
@@ -162,11 +185,14 @@ function TeamPage({ id, tick, go }: { id: string; tick: number; go: Go }) {
     <div className="cols"><div className="stack">
       <section className="card stack"><h2>How ideas moved between them</h2><Graph d={d} ideas={ideas} /></section>
       <section className="card stack"><h2>Where each idea came from</h2>{!ideas.length && <p className="soft">Ideas appear here once the team starts talking.</p>}{ideas.map(i => <div key={i.id} style={{ borderTop: "1px solid var(--border)", paddingTop: 12 }}><div className="row"><b className="grow">{i.title}</b><span className={`tag ${i.status === "adopted" ? "good" : i.status === "dropped" ? "hot" : ""}`}>{i.status === "adopted" ? "In the solution" : i.status === "dropped" ? "Turned down" : "Being discussed"}</span></div><p>{i.steps.map((x, n) => <span key={n}>{n > 0 && ", then "}<button className="link" onClick={() => show(x.message)}>{name(x.person)} {DID[x.did]}</button></span>)}</p></div>)}</section>
-      {d.solution && d.solution.doc.parts.length > 0 && <section className="card stack"><h2>{d.solution.sentAt ? "What they sent" : "Their solution so far"}</h2>{d.solution.clientReply && <blockquote>{d.solution.clientReply}</blockquote>}<Doc doc={d.solution.doc} /></section>}
+      {d.solution && d.solution.doc.parts.length > 0 && <section className="card stack"><h2>{d.solution.sentAt ? "What they sent" : "Their solution so far"}</h2>{d.solution.clientReply && <blockquote>{d.solution.clientReply}</blockquote>}<Whiteboard doc={d.solution.doc} /></section>}
+      {d.code && <section className="card stack"><h2>Their code together</h2><p>{d.code.merged.length === TRACKS.length ? "All four parts are in main." : `In main: ${TRACKS.filter(t => d.code!.merged.includes(t.id)).map(t => t.file).join(", ") || "nothing yet"}.`}</p>
+        {d.code.night ? <><h3>The last launch night they played on it</h3><NightView night={d.code.night as unknown as Night} /></> : <p className="soft">They have not played launch night on this version.</p>}
+        <details><summary>What happened to main</summary><ul>{d.code.log.map((c, i) => <li key={i} style={{ paddingTop: 6 }}><span className="soft small">{clock(c.at)}</span> <b>{c.name}.</b> {c.text}</li>)}</ul></details></section>}
       {d.revisions.length > 0 && <section className="card"><h2>How the solution changed</h2>{d.revisions.map(r => <p key={r.version} style={{ padding: "8px 0" }}><span className="soft small">{clock(r.at)}</span> <b>{r.by}.</b> {r.summary}</p>)}</section>}
       {d.canon.length > 0 && <section className="card"><details style={{ border: 0, padding: 0 }}><summary>Extra details the client has made up, kept the same for everyone</summary><ul>{d.canon.map((c, i) => <li key={i} style={{ paddingTop: 8 }}>{c}</li>)}</ul></details></section>}
     </div>
-    <section className="card" style={{ maxHeight: "80vh", overflow: "auto", position: "sticky", top: 16 }}><h2>The conversation</h2>{!d.messages.length && <p className="soft">Nobody has written yet.</p>}{d.messages.map(m => { const up = d.messages.find(x => x.id === m.replyTo); return <div key={m.id} id={`m${m.id}`} style={at === m.id ? { background: "#fdf6e6", margin: "0 -10px", padding: "0 10px", borderRadius: 8 } : {}}><Bubble m={{ ...m, text: `${m.role === "test" ? `Tested: ${(m.meta.trial as Trial | undefined)?.name}. ` : m.meta.proposal ? "Idea for the plan: " : ""}${m.text}` }} tag={up && <button className="link soft" onClick={() => show(up.id)}>to {up.author}</button>} /></div>; })}</section></div></>;
+    <section className="card" style={{ maxHeight: "80vh", overflow: "auto", position: "sticky", top: 16 }}><h2>The conversation</h2>{!d.messages.length && <p className="soft">Nobody has written yet.</p>}{d.messages.map(m => { const up = d.messages.find(x => x.id === m.replyTo); return <div key={m.id} id={`m${m.id}`} style={at === m.id ? { background: "#fdf6e6", margin: "0 -10px", padding: "0 10px", borderRadius: 8 } : {}}><Bubble m={{ ...m, text: `${m.role === "test" && m.meta.trial ? `Tested: ${(m.meta.trial as Trial).name}. ` : m.meta.proposal ? "Idea for the board: " : ""}${m.text}` }} tag={up && <button className="link soft" onClick={() => show(up.id)}>to {up.author}</button>} /></div>; })}</section></div></>;
 }
 function Graph({ d, ideas }: { d: AdminTeam; ideas: Idea[] }) {
   const ps = d.people, W = 560, H = 330, R = 112, pos = ps.map((_, i) => ({ x: W / 2 + R * 1.55 * Math.cos((2 * Math.PI * i) / ps.length - Math.PI / 2), y: H / 2 + R * Math.sin((2 * Math.PI * i) / ps.length - Math.PI / 2) }));

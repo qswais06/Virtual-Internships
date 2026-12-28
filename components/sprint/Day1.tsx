@@ -1,14 +1,16 @@
 "use client";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, BookOpen, Check, ChevronLeft, ChevronRight, Hand, List, Pause, PenLine, Play, Presentation, Trash2, Volume2, VolumeX } from "lucide-react";
 import Character from "@/components/workplace/Character";
 import { CHAPTERS, DAY1_STEPS } from "@/lib/sprint/content";
-import type { Beat, Block, Chapter, Sketch, Stroke } from "@/lib/sprint/types";
-import { paint } from "./bits";
-import { Dots, FromCompany, Heard, Karaoke, Pic, Speak, stepDone, useChapters, useConvo, type Props } from "./mentor";
+import type { Beat, Chapter, Margin, Stroke } from "@/lib/sprint/types";
+import { FromCompany, Karaoke, Pic, TalkBar, Words, stepDone, useChapters, type Props } from "./mentor";
 import { AutoDrawn, Drawn, Scribble, drawSketch, sceneOf, snapshot, strokes, type Inked } from "./pen";
 import { SPEEDS, usePlayer, type Player } from "./player";
+import { Sheet, type Asked } from "./Sheet";
 import { Tasks, taskName } from "./Tasks";
+import { lastTurns, useTalk } from "./talk";
+import { useVoice } from "./voice";
 
 export default function Day1(p: Props & { onNext: () => void }) {
   const all = useChapters(CHAPTERS.map(c => c.id));
@@ -16,24 +18,33 @@ export default function Day1(p: Props & { onNext: () => void }) {
 }
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
-function Lesson({ s, act, busy, extras, all, onNext }: Props & { onNext: () => void; all: Chapter[] }) {
+function Lesson({ s, act, busy, all, onNext }: Props & { onNext: () => void; all: Chapter[] }) {
   const beats = useMemo(() => all.flatMap(c => c.beats), [all]);
   const first = useMemo(() => all.map((_, i) => all.slice(0, i).reduce((n, c) => n + c.beats.length, 0)), [all]);
   const stops = useMemo(() => new Set(first.slice(1).map(n => n - 1)), [first]);
-  const convo = useConvo(s, act, extras.thinking), { voice, now, think, clear, send } = convo;
-  const [fresh, setFresh] = useState(!s.place && !s.answers.length), [turn, setTurn] = useState<number | null>(null), [asking, setAsking] = useState<{ sel?: string; image?: string } | null>(null), [soon, setSoon] = useState(false);
+  const [fresh, setFresh] = useState(!s.place && !s.answers.length), [turn, setTurn] = useState<number | null>(null), [asking, setAsking] = useState<{ sel?: string; image?: string; spot?: Asked } | null>(null), [soon, setSoon] = useState(false);
+  // the mentor closes a talk once it is understood, and the lesson goes on by itself
+  const voice = useVoice(), talk = useTalk(s, act, "mentor", () => setSoon(true)), { wipe, turns, state } = talk;
   const [look, setLook] = useState<{ key: string; board: boolean } | null>(null), [open, setOpen] = useState(false), [pen, setPen] = useState(false), [drawn, setDrawn] = useState<{ at: string; ink: Stroke[] }>({ at: "", ink: [] }), [ending, setEnding] = useState(false);
   const desk = useRef<HTMLDivElement>(null), margin = useRef<HTMLElement>(null), boardSvg = useRef<HTMLDivElement>(null), mySvg = useRef<SVGSVGElement>(null);
+  const playingNow = useRef(false), ready = useRef(-1), hearing = useRef<(n: number) => void>(() => {}), early = useRef<(n: number) => void>(() => {});
 
   const reveal = useCallback((id: string) => requestAnimationFrame(() => desk.current?.querySelector(`#${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" })), []);
-  const player = usePlayer(beats, { quiet: voice.quiet, stops, ask: n => setTurn(n), end: () => { setLook({ key: "end", board: false }); reveal("turn"); } });
+  const player = usePlayer(beats, { quiet: voice.quiet, stops, ask: n => { setTurn(n); hearing.current(n); }, end: () => { setLook({ key: "end", board: false }); reveal("turn"); } });
+  const aboutBeat = (n: number, more: object = {}) => { const i = Math.max(0, first.findLastIndex(x => x <= n)); return { step: `${CHAPTERS[i].id}.talk`, beat: n - first[i], ...more }; };
+  // the line is opened a few seconds before the question, so the mentor hears the first word
+  useEffect(() => {
+    hearing.current = n => { if (!talk.live) return; if (ready.current === n) talk.open(); else void talk.start(aboutBeat(n, { answer: true })); ready.current = -1; };
+    early.current = n => { if (!talk.live || ready.current === n || voice.quiet) return; ready.current = n; void talk.start(aboutBeat(n, { answer: true }), { held: true }); };
+  });
+  const { subscribe: follow } = player; useEffect(() => follow((b, t) => { const x = beats[b]; if (x?.ask && playingNow.current && x.secs - t < 5 && x.secs - t > 0.5) early.current(b); }), [follow, beats]);
   const at = player.beat, ch = Math.max(0, first.findLastIndex(n => n <= at)), beat = beats[at], local = at - first[ch], chapter = CHAPTERS[ch], page = all[ch];
   const [task, setTask] = useState<Record<string, string>>({}), step = task[chapter.id] ?? chapter.steps.find(x => !stepDone(s, x)) ?? chapter.steps[0];
 
   // ── What is in front of the student: the page, or the board
-  const sketch = now?.reply?.meta.sketch as Sketch | undefined, drawing = useMemo(() => (sketch ? drawSketch(sketch) : null), [sketch]);
+  const inTask = Boolean(talk.about && !talk.about.step.endsWith(".talk")), drawing = useMemo(() => (talk.sketch && !inTask ? drawSketch(talk.sketch) : null), [talk.sketch, inTask]);
   const key = `${at}`, sceneKey = beat.scene ?? "page", board = drawing ? true : look && (look.key === sceneKey || look.key === "end" && !player.playing) ? look.board : Boolean(beat.scene);
-  const show = (b: boolean) => { if (drawing) clear(); setLook({ key: sceneKey, board: b }); };
+  const show = (b: boolean) => { if (drawing) talk.seen(); setLook({ key: sceneKey, board: b }); };
   const scene = useMemo(() => sceneOf(page.beats, local), [page, local]);
   const list = useMemo(() => (scene ? strokes(scene.list) : []), [scene?.id, page]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -42,6 +53,7 @@ function Lesson({ s, act, busy, extras, all, onNext }: Props & { onNext: () => v
 
   // ── Coming back to the same second, on any day
   const placed = useRef(false), { seek, now: whereNow, playing } = player;
+  useEffect(() => { playingNow.current = playing; if (!playing && ready.current >= 0) { ready.current = -1; wipe(); } }, [playing, wipe]);
   useEffect(() => { if (placed.current) return; placed.current = true; const p = s.place, i = p ? all.findIndex(c => c.id === p.chapter) : -1; if (p && i >= 0) seek(first[i] + Math.min(p.beat, all[i].beats.length - 1), p.t, false); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const save = () => { const w = whereNow(), i = first.findLastIndex(n => n <= w.beat); void act("place", { chapter: all[i].id, beat: w.beat - first[i], t: w.t, board: false }); };
@@ -51,23 +63,26 @@ function Lesson({ s, act, busy, extras, all, onNext }: Props & { onNext: () => v
   }, [playing, at, act, all, first, fresh, whereNow]);
 
   // ── Talking
-  const quietDown = () => { clear(); setTurn(null); setAsking(null); setSoon(false); };
+  const quietDown = () => { wipe(); voice.stop(); setTurn(null); setAsking(null); setSoon(false); };
   const play = () => { quietDown(); setLook(null); player.play(); };
   const pause = () => player.pause();
   const goto = (n: number, t = 0, go = true) => { quietDown(); setLook(null); setOpen(false); setFresh(false); seek(n, t, go); };
-  const raise = (more: { sel?: string; image?: string } = {}) => { player.pause(); clear(); setSoon(false); setAsking(more); };
-  const tell = async (text: string) => {
-    const q = turn !== null; setSoon(false);
-    // after an answer, the lesson goes on by itself unless the mentor asked something back
-    const v = await send("mentor", text, { step: `${chapter.id}.talk`, beat: local, text, answer: q, sel: asking?.sel, image: asking?.image }, () => { if (q) setSoon(true); });
-    if (v && asking?.image) setPen(false);
-    return v;
+  const raise = (more: { sel?: string; image?: string; spot?: Asked } = {}, want?: "draw" | "explain") => {
+    player.pause(); quietDown(); setAsking(more); if (more.image) setPen(false);
+    const a = aboutBeat(at, { sel: more.sel, image: more.image, want }), text = want === "draw" ? "Can you draw this part for me?" : want ? "Can you explain this part a bit more?" : undefined;
+    if (talk.live) void talk.start(a, { text }); else if (text) void talk.say(text, a);
   };
-  const back = now?.reply?.text.trim().endsWith("?"), { play: playOn } = player;
-  useEffect(() => { if (!soon || back) return; const t = setTimeout(() => { clear(); setTurn(null); setAsking(null); setSoon(false); setLook(null); playOn(); }, 3500); return () => clearTimeout(t); }, [soon, back, clear, playOn]);
+  const about = aboutBeat(turn ?? at, { answer: turn !== null, sel: asking?.sel, image: asking?.image }), { play: playOn } = player, on = state !== "off", held = turn === null && !asking;
+  useEffect(() => { if (!soon || on || held) return; const t = setTimeout(() => { wipe(); setTurn(null); setAsking(null); setSoon(false); setLook(null); playOn(); }, 3500); return () => clearTimeout(t); }, [soon, on, held, wipe, playOn]);
+
+  // ── What the student marks on the page. Saved one after another, so an older version never wins.
+  const [marks, setMarks] = useState<Margin[]>(s.marks), saving = useRef<{ busy: boolean; next: Margin[] | null }>({ busy: false, next: null });
+  const keepMarks = useCallback((next: Margin[]) => { setMarks(next); const q = saving.current; q.next = next; if (q.busy) return; q.busy = true; void (async () => { while (q.next) { const m = q.next; q.next = null; await act("marks", { marks: m }); } q.busy = false; })(); }, [act]);
+  const answered = asking?.spot && !talk.think ? s.messages.filter(m => m.thread === "mentor" && m.role === "mentor").at(-1) : undefined, kept = Boolean(answered && marks.some(m => m.msg === answered.id));
+  const keepAnswer = () => { const p = asking?.spot; if (!p || !answered) return; const old = marks.find(m => m.ch === p.ch && m.on === p.on && m.a === p.a && m.z === p.z && !m.msg); keepMarks(old ? marks.map(m => (m === old ? { ...m, msg: answered.id } : m)) : [...marks, { id: crypto.randomUUID(), ...p, note: "", msg: answered.id }]); };
 
   // ── The mentor sits next to the sentence they are talking about
-  const free = turn === null && !asking && !now;
+  const free = held && !turns.length;
   useLayoutEffect(() => {
     const d = desk.current, m = margin.current; if (!d || !m) return;
     const put = () => { const el = !board && beat.on ? d.querySelector<HTMLElement>(`[data-b="${beat.on}"]`) : null, top = el ? el.getBoundingClientRect().top - d.getBoundingClientRect().top - 6 : 40; m.style.setProperty("--y", `${Math.max(20, Math.min(d.clientHeight - m.offsetHeight - 16, top))}px`); };
@@ -99,13 +114,13 @@ function Lesson({ s, act, busy, extras, all, onNext }: Props & { onNext: () => v
 
     <div className={`view ${board ? "onboard" : ""}`}>
       <div className="desk" ref={desk} inert={board}>
-        <Sheet page={page} beats={page.beats} title={chapter.name} player={player} base={first[ch]} on={!board ? beat.on : undefined} onPlay={n => goto(first[ch] + n)} onAsk={sel => raise({ sel })} />
-        <Tasks s={s} act={act} busy={busy} chapter={chapter} at={step} setAt={x => setTask({ ...task, [chapter.id]: x })} convo={convo} />
+        <Sheet key={page.id} at={at} page={page} beats={page.beats} title={chapter.name} player={player} base={first[ch]} on={!board ? beat.on : undefined} onPlay={n => goto(first[ch] + n)} goal={chapter.goal} marks={marks} onMarks={keepMarks} messages={s.messages} onAsk={(spot, want) => raise({ sel: spot.text.slice(0, 400), spot }, want)} />
+        <Tasks s={s} act={act} busy={busy} chapter={chapter} at={step} setAt={x => setTask({ ...task, [chapter.id]: x })} talk={talk} voice={voice} guide={page.guide} page={page} />
         <nav className="between" aria-label="Chapters nearby">{ch > 0 && <button className="btn alt" onClick={() => goto(first[ch - 1], 0, false)}><ChevronLeft aria-hidden /> {CHAPTERS[ch - 1].name}</button>}<span className="grow" />{ch + 1 < all.length ? <button className="btn" onClick={() => goto(first[ch + 1])}>{CHAPTERS[ch + 1].name} <ChevronRight aria-hidden /></button> : <button className="btn" onClick={() => setEnding(true)}>Finish Day 1</button>}</nav>
       </div>
       <div className="boardwrap" ref={boardSvg} inert={!board}>
         <div className="boardpaper">
-          {drawing ? <AutoDrawn list={drawing} label={now!.reply!.text} /> : scene ? <Live key={scene.id} list={list} from={scene.from} beat={at} player={player} after={beat.scene !== scene.id} label={beat.say} /> : null}
+          {drawing ? <AutoDrawn list={drawing.list} h={drawing.h} label={lastTurns(turns, 1)[0]?.text ?? "Your mentor draws"} /> : scene ? <Live key={scene.id} list={list} from={scene.from} beat={at} player={player} after={beat.scene !== scene.id} label={beat.say} /> : null}
           <Scribble value={mine} onChange={setMine} on={pen} svgRef={mySvg} />
         </div>
         <div className="row tools">
@@ -116,17 +131,17 @@ function Lesson({ s, act, busy, extras, all, onNext }: Props & { onNext: () => v
     </div>
 
     <aside className="near" ref={margin} aria-label="Your mentor" onPointerDown={() => setSoon(false)} onFocus={() => setSoon(false)}>
-      <Pic size={76} thinking={think} on={player.playing || voice.mode === "playing"} level={() => (player.playing ? player.mouth() : voice.line?.mouth ? voice.level() : null)} />
+      <Pic size={84} thinking={talk.think} on={player.playing || talk.talking || voice.mode === "playing"} level={() => (player.playing ? player.mouth() : talk.talking ? talk.mouth() : voice.line?.mouth ? voice.level() : null)} />
       <div className="words" aria-live="polite">
         <FromCompany s={s} />
-        {now ? <><p className="you">{now.you}</p>{s.me.human && !think ? <p className="soft small">Sent. A person from the company will answer you here.</p> : now.reply ? <Heard text={now.reply.text} voice={voice} /> : <Dots />}</>
-          : turn !== null ? <p className="cap">{beats[turn].ask}</p>
-          : asking ? <p className="cap">{asking.image ? "Okay, let me see. What did you draw?" : asking.sel ? "Sure. What about this part?" : "Yeah, go ahead."}</p>
-          : <Karaoke key={`say${at}`} beat={beat} index={at} player={player} />}
-        {asking?.sel && !now && <p className="picked">{asking.sel}</p>}
-        {(turn !== null || asking) && !think && <Speak key={`talk${turn}${asking ? "a" : ""}${now?.reply?.id ?? ""}`} label="Talk to your mentor" direct busy={!!busy} onListen={() => { voice.stop(); setSoon(false); }} auto={!now} hint={now ? "Say more, or go on" : "Talk or type"} onSend={tell} />}
-        {!think && (now || turn !== null || asking) && <div className="row">{turn !== null || asking ? <button className={`btn sm ${soon && !back ? "soon" : now ? "" : "alt"}`} onClick={play}>{now ? "Keep going" : turn !== null ? "Skip this one" : "Never mind"}</button> : <button className="btn alt sm" onClick={quietDown}>Okay</button>}</div>}
-        {turn !== null && !now && <Nudge key={`nudge${turn}`} />}
+        {turn !== null && <p className={`cap ${turns.length ? "past" : ""}`}>{beats[turn].ask}</p>}
+        {asking?.sel && <p className="picked">{asking.sel}</p>}
+        {(turn !== null || asking || inTask) && turns.length > 0 ? <Words talk={talk} human={s.me.human} />
+          : asking ? <p className="cap past">{talk.live ? (state === "on" ? "" : "One moment.") : asking.image ? "What did you draw?" : asking.sel ? "What about this part?" : "What would you like to know?"}</p>
+          : held && <Karaoke key={`say${at}`} beat={beat} index={at} player={player} />}
+        {!held && <TalkBar key={`talk${turn}${asking ? "a" : ""}`} talk={talk} about={about} start="Answer"><button className={`btn sm ${soon && !on ? "soon" : turns.length ? "" : "alt"}`} onClick={play}>{turns.length ? "Keep going" : turn !== null ? "Skip this one" : "Never mind"}</button></TalkBar>}
+        {answered && turns.some(t => t.who === "them") && <button className="link small" disabled={kept} onClick={keepAnswer}>{kept ? "Kept on your page" : "Keep this answer on my page"}</button>}
+        {turn !== null && !turns.length && <Nudge key={`nudge${turn}`} />}
       </div>
     </aside>
 
@@ -138,23 +153,6 @@ function Lesson({ s, act, busy, extras, all, onNext }: Props & { onNext: () => v
       <div className="row"><button className="btn" disabled={!!busy || (stepDone(s, "wrap") && s.team.day < 2)} onClick={async () => { if (!stepDone(s, "wrap")) await act("done", { step: "wrap" }); if (s.team.day >= 2) onNext(); }}>{s.team.day >= 2 ? <>Go to Day 2 <ArrowRight aria-hidden /></> : stepDone(s, "wrap") ? "Day 2 opens soon" : "Finish Day 1"}</button><button className="btn alt" onClick={() => setEnding(false)}>Stay on this page</button></div>
     </div></div>}
   </div>;
-}
-
-// ── The page
-const marksFor = (beats: Beat[], id: string) => beats.flatMap((b, n) => b.marks.filter(m => m.on === id).map(m => ({ ...m, n })));
-function Sheet({ page, beats, title, player, base, on, onPlay, onAsk }: { page: Chapter; beats: Beat[]; title: string; player: Player; base: number; on?: string; onPlay: (n: number) => void; onAsk: (sel: string) => void }) {
-  const box = useRef<HTMLElement>(null), [pick, setPick] = useState<{ x: number; y: number; text: string } | null>(null);
-  // the highlighter: everything said so far stays marked, the sentence being said is marked as you hear it
-  useEffect(() => player.subscribe((b, t) => { for (const el of box.current?.querySelectorAll<HTMLElement>("[data-n]") ?? []) { const n = base + Number(el.dataset.n), a = Number(el.dataset.at), p = b > n ? 1 : b < n ? 0 : Math.max(0, Math.min(1, (t - a) / Number(el.dataset.d))); el.style.setProperty("--p", `${p * 100}%`); el.classList.toggle("inked", p > 0); } }), [player, base, page]);
-  useEffect(() => { const up = () => setTimeout(() => { const s = getSelection(), text = s?.toString().trim() ?? "", b = box.current; if (!s || !b || text.length < 3 || text.length > 400 || !b.contains(s.anchorNode)) { setPick(null); return; } const r = s.getRangeAt(0).getBoundingClientRect(), o = b.getBoundingClientRect(); setPick({ x: r.left - o.left + r.width / 2, y: r.top - o.top, text }); }, 0); document.addEventListener("pointerup", up); return () => document.removeEventListener("pointerup", up); }, []);
-  const inline = (b: Block): ReactNode => { let rest = b.t; const out: ReactNode[] = []; for (const m of marksFor(beats, b.id).filter(m => m.text).sort((x, y) => b.t.indexOf(x.text!) - b.t.indexOf(y.text!))) { const i = rest.indexOf(m.text!); if (i < 0) continue; out.push(rest.slice(0, i), <mark key={`${m.n}${m.text}`} data-n={m.n} data-at={m.at} data-d={Math.max(0.5, m.text!.length * 0.035)}>{m.text}</mark>); rest = rest.slice(i + m.text!.length); } return [...out, rest]; };
-  return <article className="sheet" ref={box}>
-    <h1>{title}</h1>
-    {page.blocks.map(b => { const n = beats.findIndex(x => x.on === b.id), go = n >= 0 && <button className="from" aria-label="Hear your mentor on this part" title="Hear your mentor on this part" onClick={() => onPlay(n)}><Play aria-hidden /></button>;
-      return <div key={b.id} id={`b-${b.id}`} data-b={b.id} className={`blk ${b.k} ${on === b.id ? "now" : ""}`}>{go}
-        {b.k === "h" ? <h2>{b.t}</h2> : b.k === "code" ? <figure className="snip"><figcaption>{b.file}</figcaption><pre>{b.t.split("\n").map((l, i) => { const m = marksFor(beats, b.id).find(x => x.lines && i + 1 >= x.lines[0] && i + 1 <= x.lines[1]); return <span key={i} className="cl" {...(m ? { "data-n": m.n, "data-at": m.at, "data-d": 0.5 } : {})}>{paint(l)}{"\n"}</span>; })}</pre></figure> : <p>{inline(b)}</p>}</div>; })}
-    {pick && <button className="btn sm askthis" style={{ left: pick.x, top: pick.y }} onPointerDown={e => e.preventDefault()} onClick={() => { onAsk(pick.text); setPick(null); getSelection()?.removeAllRanges(); }}><Hand aria-hidden /> Ask about this</button>}
-  </article>;
 }
 
 // ── The board, drawn by the second
@@ -198,7 +196,8 @@ const Hello = ({ onStart }: { onStart: () => void }) => (
       <p className="lead">A sneaker shop in Amman had a terrible launch night. The next one is coming, and it is yours to fix.</p>
       <p><b>Today</b> we read, draw and break things together, until you know how a shop like this works on the inside. <b>Tomorrow</b> you meet the owner, and build a plan alone and then with your team. <b>On the last day</b> you write the code and live through launch night.</p>
       <p>Stop me, skip me, go back, ask me anything. Nothing here is locked.</p>
-      <button className="btn" onClick={onStart}>Sit down with your mentor <ArrowRight aria-hidden /></button>
+      <p><b>You talk with your mentor.</b> Out loud, like you would in an office. Your browser asks for the microphone once. If you say no, you can type.</p>
+      <button className="btn" onClick={async () => { try { (await navigator.mediaDevices.getUserMedia({ audio: true })).getTracks().forEach(t => t.stop()); } catch { /* typing works too */ } onStart(); }}>Sit down with your mentor <ArrowRight aria-hidden /></button>
       <p className="soft small">Turn your sound on. You should know what a function, a loop and a database table are. Nobody expects more.</p>
     </div>
   </div></div></main>
